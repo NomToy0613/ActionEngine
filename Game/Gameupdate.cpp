@@ -17,109 +17,106 @@ using namespace std;
 Camera     c;
 Projection p;
 
-void GameUpdate(float deltaTime)
-{ 
-    c.zoom(Input::GetWheel());
+void UpdateCamera(Camera& cam){
+    // ズーム
+    cam.zoom(Input::GetWheel());
 
+    // Cキーで視点を切り替える
     static bool prevCDown = false;
     bool cDown = Input::GetKey(KeyCode::C);
     if (cDown && !prevCDown) {
-        switch(c.mode){
+        switch (cam.mode) {
             case CameraMode::FirstPerson:
-                c.mode = CameraMode::ThirdPerson;
-                printf("Camera: ThirdPerson\n");
+                cam.mode = CameraMode::ThirdPerson;
                 break;
             case CameraMode::ThirdPerson:
-                c.mode = CameraMode::Overhead;
-                printf("Camera: Overhead\n");
+                cam.mode = CameraMode::Overhead;
                 break;
             case CameraMode::Overhead:
-                c.mode = CameraMode::FirstPerson;
-                printf("Camera: FirstPerson\n");
+                cam.mode = CameraMode::FirstPerson;
                 break;
         }
     }
     prevCDown = cDown;
 
-    // マウスによる視点操作（ピッチ・ヨー）
+    // マウスのドラッグで視点を回す
     float mouseDx = 0.0f;
     float mouseDy = 0.0f;
-
     static POINT prevMousePos = { 0, 0 };
     static bool isDragging = false;
 
-    if (Input::GetKey(KeyCode::LeftMouseButton))
-    {
+    if (Input::GetKey(KeyCode::LeftMouseButton)) {
         POINT currentMousePos;
         GetCursorPos(&currentMousePos);
 
-        if (!isDragging)
-        {
+        if (!isDragging) {
             isDragging = true;
             prevMousePos = currentMousePos;
-        }
-        else
-        {
+        } else {
             mouseDx = (float)(currentMousePos.x - prevMousePos.x);
             mouseDy = (float)(currentMousePos.y - prevMousePos.y);
-
             prevMousePos = currentMousePos;
         }
-    }
-    else
-    {
+    } else {
         isDragging = false;
     }
 
-    float sense = 0.002f; // マウス感度
-    c.yaw -= mouseDx * sense;
+    float sense = 0.002f;
+    cam.yaw -= mouseDx * sense;
 
-    if (c.mode == CameraMode::Overhead){
-        c.overheadPitch += mouseDy * sense;
-        if (c.overheadPitch > -0.5f) c.overheadPitch = -0.5f;
-        if (c.overheadPitch < -1.5f) c.overheadPitch = -1.5f;
+    if (cam.mode == CameraMode::Overhead) {
+        cam.overheadPitch += mouseDy * sense;
+        if (cam.overheadPitch > -0.5f) cam.overheadPitch = -0.5f;
+        if (cam.overheadPitch < -1.5f) cam.overheadPitch = -1.5f;
     } else {
-        c.pitch += mouseDy * sense;
-        if (c.pitch > 1.5f)  c.pitch = 1.5f;
-        if (c.pitch < -1.5f) c.pitch = -1.5f;
+        cam.pitch += mouseDy * sense;
+        if (cam.pitch > 1.5f) cam.pitch = 1.5f;
+        if (cam.pitch < -1.5f) cam.pitch = -1.5f;
+    }
+}
+
+void MovePlayer(Camera& cam, GameObject* player, float deltaTime){
+    if(player == nullptr){
+        cam.update(Vector3(0.0f, 0.0f, 0.0f));
+        return;
     }
 
-    // WASDキーによるプレイヤーの移動
-    static GameObject* player = nullptr;
-    if (!player) player = SceneManager::GetActiveScene().Find("Penguin");
-
+    // 入力から移動の向きを作る
     Vector3 input(0.0f, 0.0f, 0.0f);
-    float speed = 5.0f * deltaTime; // 移動速度（1秒間に5ユニット）
+    if (Input::GetKey(KeyCode::W)) input.z += 1.0f;
+    if (Input::GetKey(KeyCode::S)) input.z -= 1.0f;
+    if (Input::GetKey(KeyCode::D)) input.x += 1.0f;
+    if (Input::GetKey(KeyCode::A)) input.x -= 1.0f;
 
-    if (Input::GetKey(KeyCode::W))
-        input.z += 1.0f;
-    if (Input::GetKey(KeyCode::S))
-        input.z -= 1.0f;
-    if (Input::GetKey(KeyCode::D))
-        input.x += 1.0f;
-    if (Input::GetKey(KeyCode::A))
-        input.x -= 1.0f;
-
-    Vector3 move = c.flatForward().ply(input.z).add(c.flatRight().ply(input.x));
-
-    // キーを読み終えてから正規化する（斜め移動が速くならないように）
+    float speed = 5.0f * deltaTime;
+    Vector3 move = cam.flatForward().ply(input.z).add(cam.flatRight().ply(input.x));
     move = move.normalize();
 
-    if (player) {
-        if (c.mode == CameraMode::Overhead) {
-            c.target = c.target.add(move.ply(speed*2));
-        } else {
-            player->transform.posi = player->transform.posi.add(move.ply(speed));
-            if (move.lensq() > 0.0f) { 
-                float angle = atan2f(move.x, move.z);
-                player->transform.rota = Quaternion::axis(angle, Vector3(0.0f, 1.0f, 0.0f));
-            }
-        }
-        player->hasMeshRenderer = (c.mode != CameraMode::FirstPerson);
-        c.update(player->transform.posi);
+    // 動かす
+    if (cam.mode == CameraMode::Overhead){
+        cam.target = cam.target.add(move.ply(speed * 2.0f));
     }else{
-        c.update(Vector3(0, 0, 0));
+        player->transform.posi = player->transform.posi.add(move.ply(speed));
+        if (move.lensq() > 0.0f){
+            float angle = atan2f(move.x, move.z);
+            player->transform.rota = Quaternion::axis(angle, Vector3(0.0f, 1.0f, 0.0f));
+        }
     }
+
+    // 表示とカメラの追従
+    player->hasMeshRenderer = (cam.mode != CameraMode::FirstPerson);
+    cam.update(player->transform.posi);
+}
+
+void GameUpdate(float deltaTime){ 
+    UpdateCamera(c);
+
+    static GameObject* player = nullptr;
+    if (player == nullptr) {
+        player = SceneManager::GetActiveScene().Find("Penguin");
+    }
+
+    MovePlayer(c, player, deltaTime);
 }
 
 // Application::Run() から毎フレーム呼ばれる描画処理。
