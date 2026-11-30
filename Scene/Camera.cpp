@@ -59,9 +59,6 @@ void Camera::zoom(float notches){
         case CameraMode::FirstPerson:
             break;
         case CameraMode::ThirdPerson:
-            distance -= notches * 1.0f;
-            if (distance > 15.0f) distance = 15.0f;
-            if (distance < 2.0f) distance = 2.0f;
             break;
         case CameraMode::Overhead:
             overheadDistance -= notches * 2.0f;
