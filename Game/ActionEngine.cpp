@@ -9,6 +9,7 @@
 #include "OBJloader.h"
 #include "Mesh.h"
 #include "SceneManager.h" 
+#include "Maze.h"
 
 using namespace std;
 
@@ -25,8 +26,11 @@ Material g_testMaterial;
 ObjMesh  g_penguinMesh;
 Material g_penguinMaterial;
 
+// 迷路
+Maze g_maze(21, 21);
+
 // 床
-ObjMesh g_groundMesh;
+ObjMesh  g_groundMesh;
 Texture  g_groundTexture;
 Material g_groundMaterial;
 
@@ -152,6 +156,9 @@ void GameInitialize()
     ground->meshRenderer.mesh = &g_groundMesh;
     ground->meshRenderer.material = g_groundMaterial;
     ground->hasMeshRenderer = true;
+
+    g_maze.Generate(12345);
+    g_maze.Print();
 }
 
 // メイン関数
