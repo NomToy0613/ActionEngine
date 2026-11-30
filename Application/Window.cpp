@@ -23,9 +23,13 @@ bool Window::Create(HINSTANCE hInst, int nCmdShow, WNDPROC wndProc)
 
     if (!RegisterClassExW(&wcex)) return false;
 
+    DWORD style = WS_OVERLAPPEDWINDOW & ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    RECT rc = { 0, 0, width, height };   // 描画領域にしたい大きさ
+    AdjustWindowRect(&rc, style, FALSE); // 枠の分だけ広げてくれる
+
     hWnd = CreateWindowW(
-        kClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, 0, width, height,
+        kClassName, title.c_str(), style,
+        CW_USEDEFAULT, 0, rc.right - rc.left, rc.bottom - rc.top,
         nullptr, nullptr, hInstance, nullptr
     );
 

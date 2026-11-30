@@ -1,6 +1,4 @@
 ﻿#pragma once
-#include "Vector3.h"
-#include "Quaternion.h"
 #include "Matrix4x4.h"
 
 class Projection {
