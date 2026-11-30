@@ -45,6 +45,8 @@ void Camera::updateThirdPerson(const Vector3& pivot){
     Vector3 forward = forwardDir();
     target = pivot.add(Vector3(0, lookHeight, 0));
     eye = target.sub(forward.ply(distance));
+    if(eye.y < minEyeHeight)
+        eye.y = minEyeHeight;
 }
 
 void Camera::updateOverhead() {

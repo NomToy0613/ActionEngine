@@ -21,7 +21,8 @@ public:
 	float lookHeight = 1.0f;                   // 三人称で見る高さ
 	float overheadPitch = -0.8f;               // 俯瞰で見下ろす角度(約46°下向き)
 	float overheadDistance = 18.0f;            // 俯瞰での、注視点からの距離
-	
+	float minEyeHeight = 0.3f;                 // 三人称で、カメラが下がれる高さの下限
+
 	//コンストラクタ
 	Camera() :
 		eye(0.0f, 3.0f, -8.0f),
