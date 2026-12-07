@@ -15,6 +15,8 @@ using namespace std;
 static Camera     c;
 static Projection p;
 
+static Texture g_paletteTexture;
+
 // 白熊
 static ObjMesh  g_testMesh;
 static Material g_testMaterial;
@@ -26,8 +28,6 @@ static Material g_penguinMaterial;
 static ObjMesh  g_groundMesh;
 static Texture  g_groundTexture;
 static Material g_groundMaterial;
-
-static Texture g_paletteTexture;
 
 void DemoInitialize(){
     Scene& scene = SceneManager::GetActiveScene();

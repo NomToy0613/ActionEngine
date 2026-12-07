@@ -6,8 +6,5 @@
 constexpr int WINDOW_WIDTH = 1280;
 constexpr int WINDOW_HEIGHT = 720;
 
-constexpr float kCellSize   = 3.0f;
-constexpr float kWallHeight = 5.0f;
-
 enum class GameKind { Demo, Chase };
-constexpr GameKind kGame = GameKind::Demo;
+constexpr GameKind kGame = GameKind::Chase;

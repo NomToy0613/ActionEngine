@@ -5,6 +5,7 @@
 #include "Renderer.h"
 #include "SceneManager.h"
 #include "Demo.h" 
+#include "Chase.h"
 using namespace std;
 
 
@@ -20,26 +21,27 @@ void OpenConsole()
     cout.clear();
 }
 
-void GameUpdate(float deltaTime)
-{
-    switch (kGame) {
-    case GameKind::Demo:  DemoUpdate(deltaTime); break;
-    case GameKind::Chase: break;   // 追いかけっこを作ったらここに足す
-    }
-}
 
 void GameInitialize()
 {
     switch (kGame) {
-    case GameKind::Demo:  DemoInitialize(); break;
-    case GameKind::Chase: break;
+    case GameKind::Demo:  DemoInitialize();  break;
+    case GameKind::Chase: ChaseInitialize(); break;
+    }
+}
+
+void GameUpdate(float deltaTime)
+{
+    switch (kGame) {
+    case GameKind::Demo:  DemoUpdate(deltaTime);  break;
+    case GameKind::Chase: ChaseUpdate(deltaTime); break;
     }
 }
 
 void GameRender(Renderer& renderer){
     switch (kGame) {
-    case GameKind::Demo:  DemoRender(renderer); break;
-    case GameKind::Chase: break;
+    case GameKind::Demo:  DemoRender(renderer);  break;
+    case GameKind::Chase: ChaseRender(renderer); break;
     }
 }
 
