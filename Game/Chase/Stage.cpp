@@ -2,6 +2,7 @@
 #include <fstream>
 #include <string>
 #include <iostream>
+#include "ChaseConfig.h"
 using namespace std;
 
 bool Stage::Load(const char* path)
@@ -113,16 +114,29 @@ int Stage::GetLevel(int x, int y) const
     return levels[Index(x, y)];
 }
 
-bool Stage::IsWater(int x, int y) const
-{
-    return GetLevel(x, y) < 0;
-}
+bool Stage::IsWater(int x, int y) const {return GetLevel(x, y) < 0;}
 
 bool Stage::IsBlocked(int x, int y) const
 {
     if (!InRange(x, y)) return false;   // 範囲の外は海なので、氷山はない
     return blocked[Index(x, y)];
 }
+
+float Stage::GetGroundHeight(float x, float z) const
+{
+    const int cx = WorldToCell(x);
+    const int cy = WorldToCell(z);
+    if (IsWater(cx, cy)) return GroundQuery::kNone;   // 海には立てない
+    return LevelTopY(GetLevel(cx, cy));
+}
+
+float Stage::GetWaterHeight(float x, float z) const
+{
+    (void)x; (void)z;   // 使わない引数(警告を消すため)
+    return kWaterY;     // ステージの外も含めて、どこにでも海がある
+}
+
+bool Stage::IsBlockedAt(float x, float z) const {return IsBlocked(WorldToCell(x), WorldToCell(z));}
 
 void Stage::Print() const
 {

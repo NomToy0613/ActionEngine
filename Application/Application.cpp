@@ -1,4 +1,5 @@
 ﻿#include "Application.h"
+#include <string>
 #include "Input.h"
 
 // GameUpdate.cpp 側で定義されているゲームロジック本体
@@ -38,14 +39,16 @@ int Application::Run()
     while (window.PumpMessages())
     {
         time.Tick();
+        Input::Update();
         float deltaTime = time.GetDeltaTime();
 
         // 1秒ごとにFPSをコンソールに出す
         fpsTimer  += deltaTime;
         fpsFrames += 1;
         if (fpsTimer >= 1.0f) {
-            printf("FPS: %d (%s)\n", fpsFrames,
-                   renderer == &d3d11Renderer ? "D3D11" : "Software");
+            std::wstring text = L"ActionEngine - FPS: " + std::to_wstring(fpsFrames) +
+                (renderer == &d3d11Renderer ? L" (D3D11)" : L" (Software)");
+            window.SetTitle(text);
             fpsTimer  = 0.0f;
             fpsFrames = 0;
         }
@@ -86,7 +89,7 @@ LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT message, WPARAM wParam, LP
             Input::AddWheel(GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA);
             return 0;
         default:
-            return DefWindowProc(hWnd, message, wParam, lParam);
+            return DefWindowProcW(hWnd, message, wParam, lParam);
     }
     return 0;
 }

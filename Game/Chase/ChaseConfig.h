@@ -1,15 +1,39 @@
 #pragma once
 #include "Vector3.h"
+#include <cmath>
 
-// ---- マス ----
+// マス
 constexpr float kCellSize = 3.0f;        // 1マスの幅
 
-// ---- 高さ ----
+// ワールド座標 → マスの番号(マスの中心が kCellSize の倍数なので、四捨五入)
+inline int WorldToCell(float v) { return (int)std::floor(v / kCellSize + 0.5f); }
+
+// シロクマ
+constexpr float kBearWalkSpeed      = 2.5f;   // 徘徊
+constexpr float kBearRunSpeed       = 3.5f;   // 追跡(ペンギンの歩きより少し速い)
+constexpr float kBearDashSpeed      = 6.0f;   // ダッシュ(短距離の瞬発)
+constexpr float kBearDashTime       = 3.0f;
+constexpr float kBearOverheatSpeed  = 1.5f;   // オーバーヒート中(体温が上がって走れない)
+constexpr float kBearOverheatTime   = 3.0f;
+constexpr float kBearDashCooldown   = 8.0f;   // 次のダッシュまで
+constexpr float kBearSwimSpeed      = 3.0f;   // 水中(ペンギンの泳ぎの半分)
+constexpr float kBearClimbTime      = 1.0f;   // 1段よじ登るのにかかる時間
+constexpr float kBearSightRange     = 18.0f;  // 見える距離
+constexpr float kBearSightAngleDeg  = 120.0f; // 見える角度(正面から左右に半分ずつ)
+constexpr float kBearLoseTime       = 3.0f;   // 見失ってから追い続ける時間
+constexpr float kBearCatchDistance  = 1.5f;   // 捕まえる距離
+constexpr float kBearRepathInterval = 0.5f;   // 道を探し直す間隔
+
+// 高さ
 constexpr float kWaterY        = 0.0f;   // 水面
 constexpr float kIceBaseTop    = 0.5f;   // 0段の氷の上面
 constexpr float kStepHeight    = 1.0f;   // 1段の高さ
 constexpr float kIceBottomY    = -1.5f;  // 氷の塊の底
 constexpr float kIcebergHeight = 4.0f;   // 氷山の高さ
+
+// ペンギン 
+constexpr float kPenguinWalkSpeed = 3.0f;   // 陸:よちよち歩き(遅い)
+constexpr float kPenguinSwimSpeed = 6.0f;   // 水中:陸の倍
 
 // 段 → 上面の高さ
 inline float LevelTopY(int level) { return kIceBaseTop + level * kStepHeight; }

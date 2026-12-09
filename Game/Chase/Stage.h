@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include "GroundQuery.h"
 
 // マスの座標(x = 横、y = 縦)
 struct Cell {
@@ -7,7 +8,7 @@ struct Cell {
     int y;
 };
 
-class Stage {
+class Stage : public GroundQuery {
 private:
     int width  = 0;
     int height = 0;
@@ -36,6 +37,10 @@ public:
     Cell GetPenguinStart()   const { return penguinStart; }
     Cell GetPolarBearStart() const { return polarBearStart; }
     const std::vector<Cell>& GetFoods() const { return foods; }
+
+    float GetGroundHeight(float x, float z) const override;
+    float GetWaterHeight(float x, float z) const override;
+    bool  IsBlockedAt(float x, float z) const override;
 
     void Print() const;   // 確認用:コンソールに地形と配置を出す
 };

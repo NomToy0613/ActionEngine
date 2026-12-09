@@ -52,3 +52,5 @@ bool Window::PumpMessages()
     }
     return true;
 }
+
+void Window::SetTitle(const std::wstring& text) {if (hWnd) SetWindowTextW(hWnd, text.c_str());}

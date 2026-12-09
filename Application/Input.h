@@ -6,19 +6,27 @@
 enum class KeyCode {
     W, A, S, D, C,
     Space,
+    Shift,
     Escape,
     Tab,
     LeftMouseButton,
-    RightMouseButton
+    RightMouseButton,
+    Count            // キーの数(配列の大きさに使う。キーではない)
 };
 
 class Input {
 private:
-    static float wheelDelta;   // このフレームに回した量(ノッチ数)
+    static constexpr int kKeyCount = (int)KeyCode::Count;
+    static bool current[kKeyCount];    // 今のフレームで押されているか
+    static bool previous[kKeyCount];   // 前のフレームで押されていたか
+    static float wheelDelta;           // このフレームに回した量(ノッチ数)
 
 public:
-    static bool GetKey(KeyCode key);     // key が現在押下中かどうかを返す
-    static void AddWheel(float notches); // WndProc から呼んで、量を足す
-    static float GetWheel();             // GameUpdate から呼んで、量を読む
-    static void ResetWheel();            // フレームの最後に 0 に戻す
+    static void Update();                    // フレームの最初に1回呼ぶ
+    static bool GetKey(KeyCode key);         // 押されている間 true
+    static bool GetKeyDown(KeyCode key);     // 押した瞬間のフレームだけ true
+
+    static void AddWheel(float notches);     // WndProc から呼んで、量を足す
+    static float GetWheel();                 // GameUpdate から呼んで、量を読む
+    static void ResetWheel();                // フレームの最後に 0 に戻す
 };

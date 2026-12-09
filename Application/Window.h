@@ -19,6 +19,7 @@ public:
     HWND GetHandle() const { return hWnd; }
     int  GetWidth()  const { return width; }
     int  GetHeight() const { return height; }
+    void SetTitle(const std::wstring& text);
 
 private:
     int width;

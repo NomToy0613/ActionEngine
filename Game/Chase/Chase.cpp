@@ -1,19 +1,18 @@
 #include "Chase.h"
-
 #include <iostream>
-
 #include "ActionEngine.h"
 #include "Camera.h"
 #include "Projection.h"
 #include "SceneManager.h"
 #include "BMPloader.h"
 #include "OBJloader.h"
-
 #include "ChaseConfig.h"
 #include "Stage.h"
 #include "StageMesh.h"
 #include "MeshUtil.h"
 #include "PlayerControl.h"
+#include "Penguin.h"
+#include "PolarBear.h"
 using namespace std;
 
 // GameObject はメッシュやテクスチャのアドレスを持つので、
@@ -24,11 +23,13 @@ static Projection p;
 static Stage stage;
 
 // キャラクター(色はパレット画像から取る)
-static Texture  paletteTexture;
-static ObjMesh  bearMesh;
-static Material bearMaterial;
-static ObjMesh  penguinMesh;
-static Material penguinMaterial;
+static Texture   paletteTexture;
+static ObjMesh   bearMesh;
+static Material  bearMaterial;
+static ObjMesh   penguinMesh;
+static Material  penguinMaterial;
+static Penguin   penguin;
+static PolarBear bear;
 
 // ステージ
 static ObjMesh  seaMesh;
@@ -103,11 +104,13 @@ void ChaseInitialize()
     bearMaterial.texture = &paletteTexture;
     bearMaterial.fallbackColor = RGB(240, 240, 245);
 
-    GameObject* bear = scene.CreateGameObject("PolarBear");
-    bear->meshRenderer.mesh = &bearMesh;
-    bear->meshRenderer.material = bearMaterial;
-    bear->hasMeshRenderer = true;
-    bear->transform.posi = StandPosition(stage.GetPolarBearStart());
+    GameObject* bearObj = scene.CreateGameObject("PolarBear");
+    bearObj->meshRenderer.mesh = &bearMesh;
+    bearObj->meshRenderer.material = bearMaterial;
+    bearObj->hasMeshRenderer = true;
+    bearObj->transform.posi = StandPosition(stage.GetPolarBearStart());
+
+    bear.Init(bearObj, StandPosition(stage.GetPolarBearStart()));
 
     // ペンギン
     if (!ObjLoader::Load("Assets/Models/penguin_blue.obj", penguinMesh)) {
@@ -116,26 +119,30 @@ void ChaseInitialize()
     penguinMaterial.texture = &paletteTexture;
     penguinMaterial.fallbackColor = RGB(40, 90, 200);
 
-    GameObject* penguin = scene.CreateGameObject("Penguin");
-    penguin->meshRenderer.mesh = &penguinMesh;
-    penguin->meshRenderer.material = penguinMaterial;
-    penguin->hasMeshRenderer = true;
-    penguin->transform.posi = StandPosition(stage.GetPenguinStart());
+    GameObject* penguinObj = scene.CreateGameObject("Penguin");
+    penguinObj->meshRenderer.mesh = &penguinMesh;
+    penguinObj->meshRenderer.material = penguinMaterial;
+    penguinObj->hasMeshRenderer = true;
+
+    penguin.Init(penguinObj, StandPosition(stage.GetPenguinStart()));
 
     // --- カメラ:三人称 ---
     c.mode = CameraMode::ThirdPerson;
 }
-
+    
 void ChaseUpdate(float deltaTime)
 {
     UpdateCamera(c);
+    penguin.Update(c, deltaTime, stage);
+    bear.Update(deltaTime, stage, penguin.GetPosition());
 
-    static GameObject* player = nullptr;
-    if (player == nullptr) {
-        player = SceneManager::GetActiveScene().Find("Penguin");
+    static bool caught = false;
+    if (!caught && bear.HasCaught(penguin.GetPosition())) {
+        caught = true;
+        cout << "捕まった!\n";
     }
 
-    MovePlayer(c, player, deltaTime);
+    c.update(penguin.GetPosition());
 }
 
 void ChaseRender(Renderer& renderer)

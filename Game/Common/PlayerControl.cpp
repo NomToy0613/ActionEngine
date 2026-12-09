@@ -96,3 +96,16 @@ void MovePlayer(Camera& cam, GameObject* player, float deltaTime){
     player->hasMeshRenderer = (cam.mode != CameraMode::FirstPerson);
     cam.update(player->transform.posi);
 }
+
+Vector3 GetMoveInput(const Camera& cam)
+{
+    Vector3 input(0.0f, 0.0f, 0.0f);
+    if (Input::GetKey(KeyCode::W)) input.z += 1.0f;
+    if (Input::GetKey(KeyCode::S)) input.z -= 1.0f;
+    if (Input::GetKey(KeyCode::D)) input.x += 1.0f;
+    if (Input::GetKey(KeyCode::A)) input.x -= 1.0f;
+
+    Vector3 move = cam.flatForward().ply(input.z).add(cam.flatRight().ply(input.x));
+    if (move.lensq() > 0.0f) move = move.normalize();   // 長さ0は正規化しない(0で割らないように)
+    return move;
+}
