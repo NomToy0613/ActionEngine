@@ -13,6 +13,8 @@
 #include "PlayerControl.h"
 #include "Penguin.h"
 #include "PolarBear.h"
+#include "Food.h"
+#include "Input.h"
 using namespace std;
 
 // GameObject はメッシュやテクスチャのアドレスを持つので、
@@ -38,6 +40,17 @@ static ObjMesh  iceMesh;
 static Material iceMaterial;
 static ObjMesh  icebergMesh;
 static Material icebergMaterial;
+
+
+static ObjMesh  foodMesh;
+static Material foodMaterial;
+static Food     food;
+
+static GameObject* penguinObj = nullptr;   // やり直しで使うので外に出す
+static GameObject* bearObj    = nullptr;
+
+enum class Result { Playing, Clear, Caught };
+static Result result = Result::Playing;
 
 // マスの上面に立つ位置
 static Vector3 StandPosition(Cell cell)
@@ -104,7 +117,7 @@ void ChaseInitialize()
     bearMaterial.texture = &paletteTexture;
     bearMaterial.fallbackColor = RGB(240, 240, 245);
 
-    GameObject* bearObj = scene.CreateGameObject("PolarBear");
+    bearObj = scene.CreateGameObject("PolarBear");
     bearObj->meshRenderer.mesh = &bearMesh;
     bearObj->meshRenderer.material = bearMaterial;
     bearObj->hasMeshRenderer = true;
@@ -119,27 +132,49 @@ void ChaseInitialize()
     penguinMaterial.texture = &paletteTexture;
     penguinMaterial.fallbackColor = RGB(40, 90, 200);
 
-    GameObject* penguinObj = scene.CreateGameObject("Penguin");
+    penguinObj = scene.CreateGameObject("Penguin");
     penguinObj->meshRenderer.mesh = &penguinMesh;
     penguinObj->meshRenderer.material = penguinMaterial;
     penguinObj->hasMeshRenderer = true;
 
     penguin.Init(penguinObj, StandPosition(stage.GetPenguinStart()));
 
-    // --- カメラ:三人称 ---
+    // 餌 
+    foodMesh = MakeBoxMesh(kFoodSize, kFoodHeight);
+    foodMaterial.fallbackColor = RGB(250, 140, 60);
+    food.Init(scene, stage, &foodMesh, foodMaterial);
+
+    // カメラ:三人称
     c.mode = CameraMode::ThirdPerson;
 }
     
+static void ResetGame()
+{
+    penguin.Init(penguinObj, StandPosition(stage.GetPenguinStart()));
+    bear.Init(bearObj, StandPosition(stage.GetPolarBearStart()));
+    food.Reset();
+    result = Result::Playing;
+    cout << "スタート! 餌を " << food.GetTotal() << " 個集めよう\n";
+}
+
 void ChaseUpdate(float deltaTime)
 {
     UpdateCamera(c);
-    penguin.Update(c, deltaTime, stage);
-    bear.Update(deltaTime, stage, penguin.GetPosition());
 
-    static bool caught = false;
-    if (!caught && bear.HasCaught(penguin.GetPosition())) {
-        caught = true;
-        cout << "捕まった!\n";
+    if (result == Result::Playing) {
+        penguin.Update(c, deltaTime, stage);
+        bear.Update(deltaTime, stage, penguin.GetPosition());
+        food.Update(deltaTime, penguin.GetPosition());
+
+        if (food.AllCollected()) {
+            result = Result::Clear;
+            cout << "クリア! Spaceでもう一度\n";
+        } else if (bear.HasCaught(penguin.GetPosition())) {
+            result = Result::Caught;
+            cout << "捕まった! Spaceでもう一度\n";
+        }
+    } else if (Input::GetKeyDown(KeyCode::Space)) {
+        ResetGame();
     }
 
     c.update(penguin.GetPosition());

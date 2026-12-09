@@ -14,6 +14,8 @@ void Penguin::Init(GameObject* obj, const Vector3& startPos)
     controller.position = startPos;
     controller.verticalSpeed = 0.0f;
     if (object) object->transform.posi = startPos;
+    controller.grounded = false;
+    controller.swimming = false;
 }
 
 void Penguin::Update(const Camera& cam, float dt, const GroundQuery& ground)

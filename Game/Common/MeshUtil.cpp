@@ -67,3 +67,22 @@ void AddQuad(ObjMesh& mesh,
     mesh.indices.push_back(start + 2);
     mesh.indices.push_back(start + 3);
 }
+
+ObjMesh MakeBoxMesh(float halfSize, float height)
+{
+    ObjMesh mesh;
+    const float h = halfSize;
+    const float t = height;
+
+    // -z 向き
+    AddQuad(mesh, Vector3(-h, 0, -h), Vector3(-h, t, -h), Vector3( h, t, -h), Vector3( h, 0, -h),  0, 0, -1);
+    // +z 向き
+    AddQuad(mesh, Vector3( h, 0,  h), Vector3( h, t,  h), Vector3(-h, t,  h), Vector3(-h, 0,  h),  0, 0,  1);
+    // -x 向き
+    AddQuad(mesh, Vector3(-h, 0,  h), Vector3(-h, t,  h), Vector3(-h, t, -h), Vector3(-h, 0, -h), -1, 0,  0);
+    // +x 向き
+    AddQuad(mesh, Vector3( h, 0, -h), Vector3( h, t, -h), Vector3( h, t,  h), Vector3( h, 0,  h),  1, 0,  0);
+    // 上面
+    AddQuad(mesh, Vector3(-h, t, -h), Vector3(-h, t,  h), Vector3( h, t,  h), Vector3( h, t, -h),  0, 1,  0);
+    return mesh;
+}

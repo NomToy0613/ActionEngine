@@ -29,6 +29,13 @@ void PolarBear::Init(GameObject* obj, const Vector3& startPos)
     controller.position = startPos;
     controller.verticalSpeed = 0.0f;
     if (object) object->transform.posi = startPos;
+    controller.grounded = false;
+    controller.swimming = false;
+    state = State::Wander;
+    path.clear();
+    repathTimer = lostTimer = 0.0f;
+    dashTimer = overheatTimer = dashCooldown = climbTimer = 0.0f;
+    forward = Vector3(0.0f, 0.0f, 1.0f);
 }
 
 // ---- 状態 ----
