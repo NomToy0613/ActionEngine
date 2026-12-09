@@ -40,3 +40,30 @@ ObjMesh MakeGroundMesh(float halfSize, float uvRepeat)
 
     return mesh;
 }
+
+void AddQuad(ObjMesh& mesh,
+             const Vector3& bl, const Vector3& tl,
+             const Vector3& tr, const Vector3& br,
+             float nx, float ny, float nz)
+{
+    const int start = (int)mesh.vertices.size();
+
+    const Vector3 pos[4] = { bl, tl, tr, br };
+    const float   us[4]  = { 0.0f, 0.0f, 1.0f, 1.0f };
+    const float   vs[4]  = { 0.0f, 1.0f, 1.0f, 0.0f };
+
+    for (int i = 0; i < 4; i++) {
+        Vertex v;
+        v.position = pos[i];
+        v.u = us[i];  v.v = vs[i];
+        v.nx = nx;    v.ny = ny;    v.nz = nz;
+        mesh.vertices.push_back(v);
+    }
+
+    mesh.indices.push_back(start + 0);
+    mesh.indices.push_back(start + 1);
+    mesh.indices.push_back(start + 2);
+    mesh.indices.push_back(start + 0);
+    mesh.indices.push_back(start + 2);
+    mesh.indices.push_back(start + 3);
+}

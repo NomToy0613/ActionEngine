@@ -1,95 +1,133 @@
 #include "Chase.h"
+
 #include <iostream>
-#include "ActionEngine.h"    
+
+#include "ActionEngine.h"
 #include "Camera.h"
 #include "Projection.h"
 #include "SceneManager.h"
 #include "BMPloader.h"
 #include "OBJloader.h"
-#include "Maze.h"
+
+#include "ChaseConfig.h"
+#include "Stage.h"
+#include "StageMesh.h"
 #include "MeshUtil.h"
 #include "PlayerControl.h"
 using namespace std;
 
+// GameObject はメッシュやテクスチャのアドレスを持つので、
+// 必ずファイルの一番外に置く(関数の中に置くと、関数の終わりで消える)
 static Camera     c;
 static Projection p;
 
+static Stage stage;
 
-static Texture g_paletteTexture;
+// キャラクター(色はパレット画像から取る)
+static Texture  paletteTexture;
+static ObjMesh  bearMesh;
+static Material bearMaterial;
+static ObjMesh  penguinMesh;
+static Material penguinMaterial;
 
-// 白熊
-static ObjMesh  g_testMesh;
-static Material g_testMaterial;
-// ペンギン
-static ObjMesh  g_penguinMesh;
-static Material g_penguinMaterial;
+// ステージ
+static ObjMesh  seaMesh;
+static Material seaMaterial;
+static ObjMesh  iceMesh;
+static Material iceMaterial;
+static ObjMesh  icebergMesh;
+static Material icebergMaterial;
 
-// 床
-static ObjMesh  g_groundMesh;
-static Texture  g_groundTexture;
-static Material g_groundMaterial;
+// マスの上面に立つ位置
+static Vector3 StandPosition(Cell cell)
+{
+    return CellCenter(cell.x, cell.y, LevelTopY(stage.GetLevel(cell.x, cell.y)));
+}
 
-// 迷路
-static Maze maze(21, 21);
-
-void ChaseInitialize(){
+void ChaseInitialize()
+{
     Scene& scene = SceneManager::GetActiveScene();
 
-    maze.Generate(12345);
-    const float W = (float)maze.GetWidth();
-    const float H = (float)maze.GetHeight();
+    // --- ステージ ---
+    if (!stage.Load("Assets/Stages/stage1.txt")) {
+        cout << "[警告] ステージを読み込めませんでした\n";
+    }
+    stage.Print();
 
-    if (!BMPLoader::Load("Assets/Textures/palette.bmp", g_paletteTexture)) {
+    const float W = (float)stage.GetWidth();
+    const float H = (float)stage.GetHeight();
+    const Vector3 center((W - 1.0f) * kCellSize / 2.0f, 0.0f,
+                         (H - 1.0f) * kCellSize / 2.0f);
+
+    // 海:ステージより広い板を水面の高さに
+    const float seaHalf = (W > H ? W : H) * kCellSize * 1.5f;
+    seaMesh = MakeGroundMesh(seaHalf, 1.0f);
+    seaMaterial.fallbackColor = RGB(30, 80, 140);
+
+    GameObject* sea = scene.CreateGameObject("Sea");
+    sea->meshRenderer.mesh = &seaMesh;
+    sea->meshRenderer.material = seaMaterial;
+    sea->hasMeshRenderer = true;
+    sea->transform.posi = Vector3(center.x, kWaterY, center.z);
+
+    // 氷の足場(頂点がワールド座標なので、位置は原点のまま)
+    iceMesh = MakeIceMesh(stage);
+    iceMaterial.fallbackColor = RGB(210, 230, 240);
+
+    GameObject* ice = scene.CreateGameObject("Ice");
+    ice->meshRenderer.mesh = &iceMesh;
+    ice->meshRenderer.material = iceMaterial;
+    ice->hasMeshRenderer = true;
+
+    // 氷山
+    icebergMesh = MakeIcebergMesh(stage);
+    icebergMaterial.fallbackColor = RGB(235, 245, 250);
+
+    GameObject* iceberg = scene.CreateGameObject("Iceberg");
+    iceberg->meshRenderer.mesh = &icebergMesh;
+    iceberg->meshRenderer.material = icebergMaterial;
+    iceberg->hasMeshRenderer = true;
+
+    cout << "氷の三角形: " << iceMesh.indices.size() / 3
+         << " / 氷山の三角形: " << icebergMesh.indices.size() / 3 << "\n";
+
+    // --- キャラクター ---
+    if (!BMPLoader::Load("Assets/Textures/palette.bmp", paletteTexture)) {
         cout << "[警告] palette.bmp の読み込みに失敗しました。\n";
     }
 
     // シロクマ
-    if (!ObjLoader::Load("Assets/Models/polar_bear.obj", g_testMesh)) {
+    if (!ObjLoader::Load("Assets/Models/polar_bear.obj", bearMesh)) {
         cout << "[警告] polar_bear.obj の読み込みに失敗しました。\n";
     }
-    g_testMaterial.texture = &g_paletteTexture;
-    g_testMaterial.fallbackColor = RGB(240, 240, 245);
+    bearMaterial.texture = &paletteTexture;
+    bearMaterial.fallbackColor = RGB(240, 240, 245);
 
     GameObject* bear = scene.CreateGameObject("PolarBear");
-    bear->meshRenderer.mesh = &g_testMesh;
-    bear->meshRenderer.material = g_testMaterial;
+    bear->meshRenderer.mesh = &bearMesh;
+    bear->meshRenderer.material = bearMaterial;
     bear->hasMeshRenderer = true;
-    bear->transform.posi = Vector3((W - 2.0f) * kCellSize, 0.0f, (H - 2.0f) * kCellSize);
+    bear->transform.posi = StandPosition(stage.GetPolarBearStart());
 
     // ペンギン
-    if (!ObjLoader::Load("Assets/Models/penguin_blue.obj", g_penguinMesh)) {
+    if (!ObjLoader::Load("Assets/Models/penguin_blue.obj", penguinMesh)) {
         cout << "[警告] penguin_blue.obj の読み込みに失敗しました。\n";
     }
-    g_penguinMaterial.texture = &g_paletteTexture;
-    g_penguinMaterial.fallbackColor = RGB(40, 90, 200);
+    penguinMaterial.texture = &paletteTexture;
+    penguinMaterial.fallbackColor = RGB(40, 90, 200);
 
     GameObject* penguin = scene.CreateGameObject("Penguin");
-    penguin->meshRenderer.mesh = &g_penguinMesh;
-    penguin->meshRenderer.material = g_penguinMaterial;
+    penguin->meshRenderer.mesh = &penguinMesh;
+    penguin->meshRenderer.material = penguinMaterial;
     penguin->hasMeshRenderer = true;
-    penguin->transform.posi = Vector3(1.0f * kCellSize, 0.0f, 1.0f * kCellSize);
+    penguin->transform.posi = StandPosition(stage.GetPenguinStart());
 
-    // 床
-    if (!BMPLoader::Load("Assets/Textures/checker.bmp", g_groundTexture)) {
-        cout << "[警告] checker.bmp の読み込みに失敗しました。\n";
-    }
-    g_groundMesh = MakeGroundMesh(W * kCellSize / 2.0f, W);
-    g_groundMaterial.texture = &g_groundTexture;
-
-    GameObject* ground = scene.CreateGameObject("Ground");
-    ground->meshRenderer.mesh = &g_groundMesh;
-    ground->meshRenderer.material = g_groundMaterial;
-    ground->hasMeshRenderer = true;
-    ground->transform.posi = Vector3((W - 1.0f) * kCellSize / 2.0f, 0.0f,
-                                     (H - 1.0f) * kCellSize / 2.0f);
-
-    // ★ ここに壁の GameObject を足す(次のステップ)
-
-    c.mode = CameraMode::FirstPerson;
-    c.eyeHeight = 1.5f;
+    // --- カメラ:三人称 ---
+    c.mode = CameraMode::ThirdPerson;
 }
 
-void ChaseUpdate(float deltaTime){
+void ChaseUpdate(float deltaTime)
+{
     UpdateCamera(c);
 
     static GameObject* player = nullptr;
@@ -100,7 +138,8 @@ void ChaseUpdate(float deltaTime){
     MovePlayer(c, player, deltaTime);
 }
 
-void ChaseRender(Renderer& renderer){
+void ChaseRender(Renderer& renderer)
+{
     Matrix4x4 matView = c.view();
     p.aspect = (float)WINDOW_WIDTH / WINDOW_HEIGHT;
     Matrix4x4 matProj = p.projection();
