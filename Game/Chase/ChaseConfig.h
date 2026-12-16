@@ -41,6 +41,14 @@ constexpr float kFoodHeight       = 0.6f;
 constexpr float kFoodFloat        = 0.4f;   // 氷の上面からどれだけ浮かせるか
 constexpr float kFoodPickDistance = 1.2f;   // 取れる距離
 
+// 照明
+constexpr float kLampHeight       = 3.0f;   // ペンギンの頭上の電球
+constexpr float kLampIntensity    = 12.0f;
+constexpr float kSearchHeight     = 4.0f;   // シロクマの頭上のサーチライト
+constexpr float kSearchIntensity  = 60.0f;
+constexpr float kSearchInnerDeg   = 10.0f;
+constexpr float kSearchOuterDeg   = 18.0f;
+
 // 段 → 上面の高さ
 inline float LevelTopY(int level) { return kIceBaseTop + level * kStepHeight; }
 

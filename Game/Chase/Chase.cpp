@@ -1,5 +1,6 @@
 #include "Chase.h"
 #include <iostream>
+#include <iterator>
 #include "ActionEngine.h"
 #include "Camera.h"
 #include "Projection.h"
@@ -77,6 +78,8 @@ void ChaseInitialize()
     const float seaHalf = (W > H ? W : H) * kCellSize * 1.5f;
     seaMesh = MakeGroundMesh(seaHalf, 1.0f);
     seaMaterial.fallbackColor = RGB(30, 80, 140);
+    seaMaterial.specular  = 0.6f;   
+    seaMaterial.shininess = 128.0f;
 
     GameObject* sea = scene.CreateGameObject("Sea");
     sea->meshRenderer.mesh = &seaMesh;
@@ -87,6 +90,8 @@ void ChaseInitialize()
     // 氷の足場(頂点がワールド座標なので、位置は原点のまま)
     iceMesh = MakeIceMesh(stage);
     iceMaterial.fallbackColor = RGB(210, 230, 240);
+    iceMaterial.specular = 0.8f;
+    iceMaterial.shininess = 64.0f;
 
     GameObject* ice = scene.CreateGameObject("Ice");
     ice->meshRenderer.mesh = &iceMesh;
@@ -96,6 +101,8 @@ void ChaseInitialize()
     // 氷山
     icebergMesh = MakeIcebergMesh(stage);
     icebergMaterial.fallbackColor = RGB(235, 245, 250);
+    icebergMaterial.specular = 0.8f;
+    icebergMaterial.shininess = 64.0f;
 
     GameObject* iceberg = scene.CreateGameObject("Iceberg");
     iceberg->meshRenderer.mesh = &icebergMesh;
@@ -116,6 +123,8 @@ void ChaseInitialize()
     }
     bearMaterial.texture = &paletteTexture;
     bearMaterial.fallbackColor = RGB(240, 240, 245);
+    bearMaterial.specular = 0.1f;
+    bearMaterial.shininess = 8.0f;
 
     bearObj = scene.CreateGameObject("PolarBear");
     bearObj->meshRenderer.mesh = &bearMesh;
@@ -131,6 +140,8 @@ void ChaseInitialize()
     }
     penguinMaterial.texture = &paletteTexture;
     penguinMaterial.fallbackColor = RGB(40, 90, 200);
+    penguinMaterial.specular = 0.3f;
+    penguinMaterial.shininess = 16.0f;
 
     penguinObj = scene.CreateGameObject("Penguin");
     penguinObj->meshRenderer.mesh = &penguinMesh;
@@ -180,11 +191,39 @@ void ChaseUpdate(float deltaTime)
     c.update(penguin.GetPosition());
 }
 
+// ペンギンの頭上の電球(点光源)
+static PointLight MakeLamp()
+{
+    PointLight l;
+    l.position = penguin.GetPosition();
+    l.position.y += kLampHeight;
+    l.r = 1.0f; l.g = 0.8f; l.b = 0.5f;   // 暖色
+    l.intensity = kLampIntensity;
+    return l;
+}
+
+// シロクマの頭上からペンギンを照らすサーチライト(スポットライト)
+static PointLight MakeSearchLight()
+{
+    PointLight l;
+    l.position = bearObj->transform.posi;
+    l.position.y += kSearchHeight;
+    l.direction = penguin.GetPosition().sub(l.position).normalize();
+    l.r = 0.6f; l.g = 0.8f; l.b = 1.0f;   // 青白い
+    l.intensity = kSearchIntensity;
+    l.innerDeg  = kSearchInnerDeg;
+    l.outerDeg  = kSearchOuterDeg;
+    return l;
+}
+
 void ChaseRender(Renderer& renderer)
 {
     Matrix4x4 matView = c.view();
     p.aspect = (float)WINDOW_WIDTH / WINDOW_HEIGHT;
     Matrix4x4 matProj = p.projection();
+
+    PointLight lights[] = { MakeLamp(), MakeSearchLight() };
+    renderer.SetPointLights(lights, (int)std::size(lights));
 
     SceneManager::GetActiveScene().Render(renderer, matView, matProj, c.eye);
 }
