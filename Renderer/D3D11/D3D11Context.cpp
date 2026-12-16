@@ -2,8 +2,7 @@
 #include <cstdio>
 #include <cstring>
 
-static bool CompileShader(const wchar_t* path, const char* entry,
-                          const char* target, ID3DBlob** blob)
+static bool CompileShader(const wchar_t* path, const char* entry, const char* target, ID3DBlob** blob)
 {
     Microsoft::WRL::ComPtr<ID3DBlob> errors;
     HRESULT hr = D3DCompileFromFile(
@@ -96,10 +95,7 @@ void D3D11Context::BeginFrame(float r, float g, float b)
     m_context->ClearDepthStencilView(m_depthView.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void D3D11Context::EndFrame()
-{
-    m_swapChain->Present(1, 0);
-}
+void D3D11Context::EndFrame() {m_swapChain->Present(1, 0);}
 
 bool D3D11Context::InitMeshPipeline()
 {
@@ -121,9 +117,10 @@ bool D3D11Context::InitMeshPipeline()
     {
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
         { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
     hr = m_device->CreateInputLayout(
-        layout, 2, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_meshLayout.GetAddressOf());
+        layout, 3, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_meshLayout.GetAddressOf());
     if (FAILED(hr)) return false;
 
     // 定数バッファ(毎回の描画でCPUから書き換える)
@@ -134,6 +131,10 @@ bool D3D11Context::InitMeshPipeline()
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     hr = m_device->CreateBuffer(&cbd, nullptr, m_perObjectCB.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    cbd.ByteWidth = sizeof(LightsCB);
+    hr = m_device->CreateBuffer(&cbd, nullptr, m_lightsCB.GetAddressOf());
     if (FAILED(hr)) return false;
 
     D3D11_SAMPLER_DESC sd = {};
@@ -147,9 +148,7 @@ bool D3D11Context::InitMeshPipeline()
     return true;
 }
 
-void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer,
-                            UINT indexCount, const PerObjectCB& cb,
-                            ID3D11ShaderResourceView* texture)
+void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb, ID3D11ShaderResourceView* texture)
 {
     // 定数バッファを書き換える
     D3D11_MAPPED_SUBRESOURCE mapped;
@@ -175,10 +174,18 @@ void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffe
     // VS / PS: シェーダと定数バッファ
     m_context->VSSetShader(m_meshVS.Get(), nullptr, 0);
     m_context->VSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
+    m_context->PSSetConstantBuffers(1, 1, m_lightsCB.GetAddressOf());
     m_context->PSSetShader(m_meshPS.Get(), nullptr, 0);
     m_context->PSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
     m_context->PSSetShaderResources(0, 1, &texture);
     m_context->PSSetSamplers(0, 1, m_pointSampler.GetAddressOf());
 
     m_context->DrawIndexed(indexCount, 0, 0);
+}
+
+void D3D11Context::UpdateLights(const LightsCB& lights) {
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (FAILED(m_context->Map(m_lightsCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, &lights, sizeof(LightsCB));
+    m_context->Unmap(m_lightsCB.Get(), 0);
 }

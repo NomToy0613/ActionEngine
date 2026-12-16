@@ -18,6 +18,7 @@ public:
     void EndFrame() override;
 
     void DrawMesh(const ObjMesh& mesh, const Material& material) override;
+    void SetPointLights(const PointLight* lights, int count) override;
 
 private:
     D3D11Context context;

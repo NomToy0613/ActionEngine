@@ -9,6 +9,7 @@ struct GpuVertex
 {
     float position[3];
     float uv[2];
+    float normal[3];
 };
 
 // Mesh.hlsl の cbuffer PerObject と同じ並び(16バイト単位)
@@ -20,6 +21,25 @@ struct PerObjectCB
     float ambient;
     float color[3];
     float useTexture;
+    float eyePos[3];
+    float shininess; 
+    float specular; 
+    float _pad[3];
+};
+
+struct GpuPointLight { 
+    float position[3]; 
+    float intensity; 
+    float color[3]; 
+    float cosInner;   
+    float direction[3];
+    float cosOuter;   
+};
+
+struct LightsCB { 
+    GpuPointLight points[4]; 
+    int pointCount; 
+    float _pad[3]; 
 };
 
 class D3D11Context
@@ -32,9 +52,8 @@ public:
 
     ID3D11Device* GetDevice() const { return m_device.Get(); }
 
-    void DrawMesh(ID3D11Buffer* m_vertexBuffer, ID3D11Buffer* indexBuffer,
-                  UINT indexCount, const PerObjectCB& cb,
-                  ID3D11ShaderResourceView* texture);
+    void DrawMesh(ID3D11Buffer* m_vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb, ID3D11ShaderResourceView* texture);
+    void UpdateLights(const LightsCB& lights);
 
 private:
     Microsoft::WRL::ComPtr<ID3D11Device>           m_device;
@@ -47,7 +66,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11PixelShader>      m_meshPS;
     Microsoft::WRL::ComPtr<ID3D11InputLayout>      m_meshLayout;
     Microsoft::WRL::ComPtr<ID3D11Buffer>           m_perObjectCB;
-    Microsoft::WRL::ComPtr<ID3D11SamplerState> m_pointSampler;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>     m_pointSampler;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>           m_lightsCB;
 
     int m_width  = 0;
     int m_height = 0;

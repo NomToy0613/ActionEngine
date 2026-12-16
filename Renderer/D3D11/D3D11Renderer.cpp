@@ -55,6 +55,13 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     cb.color[1] = GetGValue(material.fallbackColor) / 255.0f;
     cb.color[2] = GetBValue(material.fallbackColor) / 255.0f;
 
+    cb.eyePos[0] = eye.x;
+    cb.eyePos[1] = eye.y;
+    cb.eyePos[2] = eye.z;
+
+    cb.shininess = material.shininess;
+    cb.specular  = material.specular;
+
     ID3D11ShaderResourceView* srv = nullptr;
     if (material.texture != nullptr) {
         srv = GetOrCreateTexture(*material.texture);
@@ -62,6 +69,41 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     cb.useTexture = (srv != nullptr) ? 1.0f : 0.0f;
 
     context.DrawMesh(gpu->vertexBuffer.Get(), gpu->indexBuffer.Get(), gpu->indexCount, cb, srv);
+}
+
+void D3D11Renderer::SetPointLights(const PointLight* lights, int count)
+{
+    LightsCB lightsCB = {};
+
+    if (count < 0) count = 0;
+    if (count > 4) count = 4;
+
+    for (int i = 0; i < count; ++i) {
+        lightsCB.points[i].position[0] = lights[i].position.x;
+        lightsCB.points[i].position[1] = lights[i].position.y;
+        lightsCB.points[i].position[2] = lights[i].position.z;
+        // direction はゲーム側で正規化済みの値を受け取る。
+        lightsCB.points[i].direction[0] = lights[i].direction.x;
+        lightsCB.points[i].direction[1] = lights[i].direction.y;
+        lightsCB.points[i].direction[2] = lights[i].direction.z;
+        lightsCB.points[i].intensity = lights[i].intensity;
+        lightsCB.points[i].color[0] = lights[i].r;
+        lightsCB.points[i].color[1] = lights[i].g;
+        lightsCB.points[i].color[2] = lights[i].b;
+        
+        if (lights[i].outerDeg > 0.0f) {
+            const float toRad = 3.14159265f / 180.0f;
+            // 角度は中心軸から片側の角度 (outerDeg=30 なら全角60度)。
+            lightsCB.points[i].cosInner = cosf(lights[i].innerDeg * toRad);
+            lightsCB.points[i].cosOuter = cosf(lights[i].outerDeg * toRad);
+        } else {
+            lightsCB.points[i].cosInner = -1.0f;   // 点光源
+            lightsCB.points[i].cosOuter = -2.0f;
+        }
+    }
+
+    lightsCB.pointCount = count;
+    context.UpdateLights(lightsCB);
 }
 
 D3D11Renderer::GpuMesh* D3D11Renderer::GetOrCreateGpuMesh(const ObjMesh& mesh)
@@ -77,6 +119,9 @@ D3D11Renderer::GpuMesh* D3D11Renderer::GetOrCreateGpuMesh(const ObjMesh& mesh)
         vertices[i].position[0] = v.position.x;
         vertices[i].position[1] = v.position.y;
         vertices[i].position[2] = v.position.z;
+        vertices[i].normal[0] = v.nx;
+        vertices[i].normal[1] = v.ny;
+        vertices[i].normal[2] = v.nz;
         vertices[i].uv[0] = v.u;
         vertices[i].uv[1] = v.v;
     }
