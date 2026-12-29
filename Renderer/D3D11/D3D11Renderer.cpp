@@ -170,24 +170,54 @@ ID3D11ShaderResourceView* D3D11Renderer::GetOrCreateTexture(const Texture& textu
         rgba[i * 4 + 3] = 255;
     }
 
+    std::vector<std::vector<uint8_t>> mips;   // 各段の画像
+    std::vector<D3D11_SUBRESOURCE_DATA> inits;  
+    mips.push_back(std::move(rgba));
+
+    int w = texture.width, h = texture.height;
+    while (w > 1 || h > 1) {
+        int nw = (w > 1) ? w / 2 : 1;
+        int nh = (h > 1) ? h / 2 : 1;
+        const std::vector<uint8_t>& src = mips.back();
+        std::vector<uint8_t> dst(nw * nh * 4);
+
+        for (int y = 0; y < nh; y++)
+        for (int x = 0; x < nw; x++)
+        for (int c = 0; c < 4; c++) {
+            // 上の段の 2x2 の4ピクセルを足して4で割る
+            int x0 = x * 2, x1 = (x * 2 + 1 < w) ? x * 2 + 1 : x * 2;
+            int y0 = y * 2, y1 = (y * 2 + 1 < h) ? y * 2 + 1 : y * 2;
+            int sum = src[(y0 * w + x0) * 4 + c] + src[(y0 * w + x1) * 4 + c]
+                    + src[(y1 * w + x0) * 4 + c] + src[(y1 * w + x1) * 4 + c];
+            dst[(y * nw + x) * 4 + c] = (uint8_t)(sum / 4);
+        }
+        mips.push_back(std::move(dst));
+        w = nw; h = nh;
+    }    
+
+    w = texture.width;
+    for (auto& m : mips) {
+        D3D11_SUBRESOURCE_DATA d = {};
+        d.pSysMem     = m.data();
+        d.SysMemPitch = w * 4;     // その段の1行のバイト数
+        inits.push_back(d);
+        if (w > 1) w /= 2;
+    }
+    
     D3D11_TEXTURE2D_DESC td = {};
     td.Width            = texture.width;
     td.Height           = texture.height;
-    td.MipLevels        = 1;
+    td.MipLevels        = (UINT)mips.size();
     td.ArraySize        = 1;
     td.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
     td.SampleDesc.Count = 1;
     td.Usage            = D3D11_USAGE_IMMUTABLE;
     td.BindFlags        = D3D11_BIND_SHADER_RESOURCE;
 
-    D3D11_SUBRESOURCE_DATA init = {};
-    init.pSysMem     = rgba.data();
-    init.SysMemPitch = texture.width * 4;
-
     ID3D11Device* device = context.GetDevice();
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> gpuTexture;
-    if (FAILED(device->CreateTexture2D(&td, &init, gpuTexture.GetAddressOf()))) return nullptr;
+    if (FAILED(device->CreateTexture2D(&td, inits.data(), gpuTexture.GetAddressOf()))) return nullptr;
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
     if (FAILED(device->CreateShaderResourceView(gpuTexture.Get(), nullptr, srv.GetAddressOf()))) return nullptr;

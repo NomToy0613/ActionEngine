@@ -66,7 +66,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11PixelShader>      m_meshPS;
     Microsoft::WRL::ComPtr<ID3D11InputLayout>      m_meshLayout;
     Microsoft::WRL::ComPtr<ID3D11Buffer>           m_perObjectCB;
-    Microsoft::WRL::ComPtr<ID3D11SamplerState>     m_pointSampler;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>     m_sampler;
     Microsoft::WRL::ComPtr<ID3D11Buffer>           m_lightsCB;
 
     int m_width  = 0;
