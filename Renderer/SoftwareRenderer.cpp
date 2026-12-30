@@ -58,7 +58,6 @@ namespace {
         RGB(0, 255, 255), RGB(0, 255, 255)
     };
 
-    const Vector3 g_lightDir = Vector3(0.4f, -0.6f, 0.5f, 0.0f).normalize();
     const float g_ambient = 0.25f;
 
     ScreenPoint ToScreenPoint(const Vector3& clipVert, int screenWidth, int screenHeight)
@@ -89,6 +88,7 @@ namespace {
         const Vector3 clipVerts[],
         const uint8_t outCodes[],
         const Vector3& eye,
+        const Vector3& sunDir,
         const Texture* const faceTextures[FACE_COUNT])
     {
         int ia = triangles[faceIndex][0];
@@ -104,7 +104,7 @@ namespace {
         Vector3 edge2 = worldVerts[ic].sub(worldVerts[ia]);
         Vector3 faceNormal = edge1.crosspro(edge2).normalize();
 
-        float ndotl = faceNormal.dotpro(g_lightDir.ply(-1.0f));
+        float ndotl = faceNormal.dotpro(sunDir.ply(-1.0f));
         if (ndotl < 0.0f) ndotl = 0.0f;
         float lightIntensity = g_ambient + (1.0f - g_ambient) * ndotl;
 
@@ -161,6 +161,7 @@ namespace {
         const std::vector<Vector3>& clipVerts,
         const std::vector<uint8_t>& outCodes,
         const Vector3& eye,
+        const Vector3& sunDir,
         const Material& material)
     {
         if (IsBackFace(worldVerts[ia], worldVerts[ib], worldVerts[ic], eye))
@@ -170,7 +171,7 @@ namespace {
         Vector3 edge2 = worldVerts[ic].sub(worldVerts[ia]);
         Vector3 faceNormal = edge1.crosspro(edge2).normalize();
 
-        float ndotl = faceNormal.dotpro(g_lightDir.ply(-1.0f));
+        float ndotl = faceNormal.dotpro(sunDir.ply(-1.0f));
         if (ndotl < 0.0f) ndotl = 0.0f;
         float lightIntensity = g_ambient + (1.0f - g_ambient) * ndotl;
 
@@ -267,7 +268,7 @@ void SoftwareRenderer::DrawMesh(const ObjMesh& mesh, const Material& material)
         int ia = mesh.indices[t * 3 + 0];
         int ib = mesh.indices[t * 3 + 1];
         int ic = mesh.indices[t * 3 + 2];
-        DrawMeshTriangle(rasterizer, ia, ib, ic, screenVertices, worldVertices, clipVertices, outCodes, eye, material);
+        DrawMeshTriangle(rasterizer, ia, ib, ic, screenVertices, worldVertices, clipVertices, outCodes, eye, sunDir, material);
     }
 }
 
@@ -292,5 +293,5 @@ void SoftwareRenderer::DrawDiceFrame(const Texture* const faceTextures[FACE_COUN
     }
 
     for (int i = 0; i < 12; i++)
-        DrawTriangle(rasterizer, i, screenVertices, worldVertices, clipVertices, outCodes, eye, faceTextures);
+        DrawTriangle(rasterizer, i, screenVertices, worldVertices, clipVertices, outCodes, eye, sunDir, faceTextures);
 }

@@ -136,3 +136,14 @@ Matrix4x4 Matrix4x4::perspe(float fov, float aspect, float near, float far) cons
         0.0f, 0.0f, -(far * near) * invRange, 0.0f
     };
 }
+
+// 平行投影:幅width×高さheightの箱を、-1〜1(z は 0〜1)に縮める
+Matrix4x4 Matrix4x4::ortho(float width, float height, float near, float far) const {
+    float invRange = 1.0f / (far - near);
+    return Matrix4x4{
+        2.0f / width, 0.0f,          0.0f,              0.0f,
+        0.0f,         2.0f / height, 0.0f,              0.0f,
+        0.0f,         0.0f,          invRange,          0.0f,
+        0.0f,         0.0f,          -near * invRange,  1.0f
+    };
+}

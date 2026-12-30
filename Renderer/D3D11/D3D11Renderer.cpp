@@ -43,11 +43,9 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     memcpy(cb.worldViewProj, matWVP.M,   sizeof(cb.worldViewProj));
 
     // 光の向きと環境光(ソフトウェア版と同じ値)
-    float lx = 0.4f, ly = -0.6f, lz = 0.5f;
-    float len = sqrtf(lx * lx + ly * ly + lz * lz);
-    cb.lightDir[0] = lx / len;
-    cb.lightDir[1] = ly / len;
-    cb.lightDir[2] = lz / len;
+    cb.lightDir[0] = sunDir.x;
+    cb.lightDir[1] = sunDir.y;
+    cb.lightDir[2] = sunDir.z;
     cb.ambient     = 0.25f;
 
     // COLORREF(0〜255) → 0.0〜1.0

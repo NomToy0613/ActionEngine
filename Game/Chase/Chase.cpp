@@ -222,6 +222,14 @@ void ChaseRender(Renderer& renderer)
     p.aspect = (float)WINDOW_WIDTH / WINDOW_HEIGHT;
     Matrix4x4 matProj = p.projection();
 
+    Vector3 sunDir = renderer.GetSunDirection();
+    Vector3 center = penguin.GetPosition();                    // 影を作る範囲の中心
+    Vector3 lightEye = center.sub(sunDir.ply(30.0f));         // 光の逆向きに30m下がる
+
+    Matrix4x4 m;
+    Matrix4x4 lightView = m.lookat(lightEye, center, Vector3(0, 1, 0));
+    Matrix4x4 lightProj = m.ortho(40.0f, 40.0f, 1.0f, 80.0f);  // 40m四方、深さ1〜80m
+
     PointLight lights[] = { MakeLamp(), MakeSearchLight() };
     renderer.SetPointLights(lights, (int)std::size(lights));
 

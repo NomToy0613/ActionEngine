@@ -18,4 +18,5 @@ struct Matrix4x4 {
 
 	Matrix4x4 lookat(const Vector3& eye, const Vector3& target, const Vector3& up) const; //ビュー変換行列
 	Matrix4x4 perspe(float fov, float aspect, float near, float far) const;               //プロジェクション変換行列
+	Matrix4x4 ortho(float width, float height, float near, float far) const;              // 平行投影
 };

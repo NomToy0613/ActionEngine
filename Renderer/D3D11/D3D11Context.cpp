@@ -147,6 +147,10 @@ bool D3D11Context::InitMeshPipeline()
 
     hr = m_device->CreateSamplerState(&sd, m_sampler.GetAddressOf());
     if (FAILED(hr)) return false; 
+
+    LightsCB empty = {};
+    UpdateLights(empty);
+
     return true;
 }
 

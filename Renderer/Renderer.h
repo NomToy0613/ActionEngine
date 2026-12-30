@@ -18,8 +18,8 @@ struct PointLight {
     float r = 1.0f, g = 1.0f, b = 1.0f;
     float intensity = 10.0f;
     Vector3 direction = Vector3(0, -1, 0);  // 既定は真下
-    float innerDeg = 0.0f;   // 0なら点光源として扱う
-    float outerDeg = 0.0f;
+    float innerDeg = 0.0f;                  // ここまで明るさ100%(中心から片側の角度)
+    float outerDeg = 0.0f;                  // ここから外は0%。0なら点光源として扱う
 };
 
 // 描画バックエンドの共通インターフェース
@@ -39,4 +39,11 @@ public:
 
     virtual void DrawMesh(const ObjMesh& mesh, const Material& material) = 0;
     virtual void SetPointLights(const PointLight* lights, int count) {};
+
+    // 太陽(平行光線)が進む向き。長さは必ず1にそろえる
+    void SetSunDirection(const Vector3& dir) { sunDir = dir.normalize(); }
+    const Vector3& GetSunDirection() const   { return sunDir; }
+
+protected:
+    Vector3 sunDir = Vector3(0.4f, -0.6f, 0.5f).normalize();
 };
