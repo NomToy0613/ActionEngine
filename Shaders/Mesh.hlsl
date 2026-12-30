@@ -25,10 +25,13 @@ cbuffer Lights : register(b1)
 {
     PointLight pointLights[4];
     int        pointCount;
-    float3     _pad2;
+    float      shadowOn;
+    float2     _pad2;
+    row_major float4x4 lightViewProj;
 };
 
 Texture2D    tex : register(t0);
+Texture2D    shadowMap : register(t1);
 SamplerState samp : register(s0);
 
 struct VSInput
@@ -58,14 +61,49 @@ PSInput VSMain(VSInput input)
     return output;
 }
 
+static const int SHADOW_SIZE = 2048;   // D3D11Context.h の kShadowSize と同じ
+
+// 太陽の光が届いていれば1、影なら0(ふちは中間の値)
+float SunShadow(float3 worldPos, float ndotl)
+{
+    if (shadowOn < 0.5f) return 1.0f;
+
+    // 光から見た座標に変換(平行投影なのでwで割らなくてよい)
+    float4 lp = mul(float4(worldPos, 1.0f), lightViewProj);
+
+    // -1〜1 を 0〜1 に。画像は上が0なので y は逆
+    float2 uv = float2(lp.x * 0.5f + 0.5f, 0.5f - lp.y * 0.5f);
+
+    // シャドウマップの範囲外は影なし
+    if (any(uv < 0.0f) || any(uv >= 1.0f) || lp.z > 1.0f) return 1.0f;
+
+    // バイアス:面が光に対して斜めなほど大きくする(tanθ = sinθ / cosθ)
+    float n    = max(ndotl, 0.01f);
+    float tanT = sqrt(1.0f - n * n) / n;
+    float bias = min(0.0001f + 0.0006f * tanT, 0.003f);
+
+    // PCF:周り3x3マスの判定を平均する
+    int2  base = int2(uv * SHADOW_SIZE);
+    float sum  = 0.0f;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            int2  p = clamp(base + int2(x, y), 0, SHADOW_SIZE - 1);
+            float closest = shadowMap.Load(int3(p, 0)).r;
+            sum += (lp.z - bias > closest) ? 0.0f : 1.0f;
+        }
+    }
+    return sum / 9.0f;
+}
+
 float4 PSMain(PSInput input) : SV_TARGET
 {
-    // 補間された頂点法線(フォンシェーディング)
+     // 補間された頂点法線(フォンシェーディング)
     float3 normal = normalize(input.worldNormal);
 
     // 平行光線:Lambert + 環境光
     float ndotl = saturate(dot(normal, -lightDir));
-    float intensity = ambient + (1.0f - ambient) * ndotl;
+    float shadow = SunShadow(input.worldPos, ndotl);
+    float intensity = ambient + (1.0f - ambient) * ndotl * shadow;
 
     // テクスチャがなければ単色
     float3 basecolor = color;
@@ -79,7 +117,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     float3 R = reflect(lightDir, normal);
     float spec = 0.0f;
     if (ndotl > 0.0f) {
-        spec = specular * pow(saturate(dot(R, V)), shininess);
+        spec = shadow * specular * pow(saturate(dot(R, V)), shininess);
     }
 
     // 平行光線の結果を初期値にして、点光源を足していく

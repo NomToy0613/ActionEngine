@@ -154,20 +154,104 @@ bool D3D11Context::InitMeshPipeline()
     return true;
 }
 
+bool D3D11Context::InitShadowMap()
+{
+    // 本体:深度として書き、テクスチャとして読む
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width            = kShadowSize;
+    td.Height           = kShadowSize;
+    td.MipLevels        = 1;
+    td.ArraySize        = 1;
+    td.Format           = DXGI_FORMAT_R32_TYPELESS;
+    td.SampleDesc.Count = 1;
+    td.Usage            = D3D11_USAGE_DEFAULT;
+    td.BindFlags        = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+
+    HRESULT hr = m_device->CreateTexture2D(&td, nullptr, m_shadowTex.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 書く用の窓口
+    D3D11_DEPTH_STENCIL_VIEW_DESC dsv = {};
+    dsv.Format        = DXGI_FORMAT_D32_FLOAT;
+    dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+    hr = m_device->CreateDepthStencilView(m_shadowTex.Get(), &dsv, m_shadowDSV.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 読む用の窓口
+    D3D11_SHADER_RESOURCE_VIEW_DESC srv = {};
+    srv.Format              = DXGI_FORMAT_R32_FLOAT;
+    srv.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.Texture2D.MipLevels = 1;
+    hr = m_device->CreateShaderResourceView(m_shadowTex.Get(), &srv, m_shadowSRV.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    return true;
+}
+
 void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb, ID3D11ShaderResourceView* texture)
+{
+    BindGeometry(vertexBuffer, indexBuffer, cb);
+
+    // RS: ビューポート(画面の大きさ)
+    D3D11_VIEWPORT vp = {};
+    vp.Width    = static_cast<float>(m_width);
+    vp.Height   = static_cast<float>(m_height);
+    vp.MaxDepth = 1.0f;
+    m_context->RSSetViewports(1, &vp);
+
+    // PS: 色を塗る
+    m_context->PSSetShader(m_meshPS.Get(), nullptr, 0);
+    m_context->PSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
+    m_context->PSSetConstantBuffers(1, 1, m_lightsCB.GetAddressOf());
+    m_context->PSSetShaderResources(0, 1, &texture);
+    m_context->PSSetShaderResources(1, 1, m_shadowSRV.GetAddressOf());   // 6-3で追加
+    m_context->PSSetSamplers(0, 1, m_sampler.GetAddressOf());
+
+    m_context->DrawIndexed(indexCount, 0, 0);
+}
+
+void D3D11Context::BeginShadowPass()
+{
+    // 前のフレームで「読む用」につないだままなので外す(読みながら書くのは禁止)
+    ID3D11ShaderResourceView* none = nullptr;
+    m_context->PSSetShaderResources(1, 1, &none);
+
+    // 色の描き先は0枚、深度だけシャドウマップへ
+    m_context->OMSetRenderTargets(0, nullptr, m_shadowDSV.Get());
+    m_context->ClearDepthStencilView(m_shadowDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+
+    D3D11_VIEWPORT vp = {};
+    vp.Width    = static_cast<float>(kShadowSize);
+    vp.Height   = static_cast<float>(kShadowSize);
+    vp.MaxDepth = 1.0f;
+    m_context->RSSetViewports(1, &vp);
+}
+
+void D3D11Context::UpdateLights(const LightsCB& lights)
+{
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (FAILED(m_context->Map(m_lightsCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, &lights, sizeof(LightsCB));
+    m_context->Unmap(m_lightsCB.Get(), 0);
+}
+
+void D3D11Context::EndShadowPass() {m_context->OMSetRenderTargets(1, m_renderTargetView.GetAddressOf(), m_depthView.Get());}
+
+void D3D11Context::DrawShadowMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb)
+{
+    BindGeometry(vertexBuffer, indexBuffer, cb);
+    m_context->PSSetShader(nullptr, nullptr, 0);   // 色は塗らない
+    m_context->DrawIndexed(indexCount, 0, 0);
+}
+
+// 形の準備:画面用と影用の両方で使う
+void D3D11Context::BindGeometry(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, const PerObjectCB& cb)
 {
     // 定数バッファを書き換える
     D3D11_MAPPED_SUBRESOURCE mapped;
     if (FAILED(m_context->Map(m_perObjectCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
     memcpy(mapped.pData, &cb, sizeof(PerObjectCB));
     m_context->Unmap(m_perObjectCB.Get(), 0);
-
-    // RS: ビューポート
-    D3D11_VIEWPORT vp = {};
-    vp.Width    = static_cast<float>(m_width);
-    vp.Height   = static_cast<float>(m_height);
-    vp.MaxDepth = 1.0f;
-    m_context->RSSetViewports(1, &vp);
 
     // IA: 頂点とインデックス
     UINT stride = sizeof(GpuVertex);
@@ -177,21 +261,7 @@ void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffe
     m_context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-    // VS / PS: シェーダと定数バッファ
+    // VS: 頂点の変換
     m_context->VSSetShader(m_meshVS.Get(), nullptr, 0);
     m_context->VSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
-    m_context->PSSetConstantBuffers(1, 1, m_lightsCB.GetAddressOf());
-    m_context->PSSetShader(m_meshPS.Get(), nullptr, 0);
-    m_context->PSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
-    m_context->PSSetShaderResources(0, 1, &texture);
-    m_context->PSSetSamplers(0, 1, m_sampler.GetAddressOf());
-
-    m_context->DrawIndexed(indexCount, 0, 0);
-}
-
-void D3D11Context::UpdateLights(const LightsCB& lights) {
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    if (FAILED(m_context->Map(m_lightsCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
-    memcpy(mapped.pData, &lights, sizeof(LightsCB));
-    m_context->Unmap(m_lightsCB.Get(), 0);
 }

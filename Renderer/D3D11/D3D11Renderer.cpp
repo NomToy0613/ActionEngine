@@ -11,6 +11,7 @@ bool D3D11Renderer::Initialize(HWND hWnd)
 {
     if (!context.Initialize(hWnd, width, height)) return false;
     if (!context.InitMeshPipeline()) return false;
+    if (!context.InitShadowMap()) return false;
     return true;
 }
 
@@ -71,37 +72,35 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
 
 void D3D11Renderer::SetPointLights(const PointLight* lights, int count)
 {
-    LightsCB lightsCB = {};
-
     if (count < 0) count = 0;
     if (count > 4) count = 4;
 
     for (int i = 0; i < count; ++i) {
-        lightsCB.points[i].position[0] = lights[i].position.x;
-        lightsCB.points[i].position[1] = lights[i].position.y;
-        lightsCB.points[i].position[2] = lights[i].position.z;
+        frameCB.points[i].position[0] = lights[i].position.x;
+        frameCB.points[i].position[1] = lights[i].position.y;
+        frameCB.points[i].position[2] = lights[i].position.z;
         // direction はゲーム側で正規化済みの値を受け取る。
-        lightsCB.points[i].direction[0] = lights[i].direction.x;
-        lightsCB.points[i].direction[1] = lights[i].direction.y;
-        lightsCB.points[i].direction[2] = lights[i].direction.z;
-        lightsCB.points[i].intensity = lights[i].intensity;
-        lightsCB.points[i].color[0] = lights[i].r;
-        lightsCB.points[i].color[1] = lights[i].g;
-        lightsCB.points[i].color[2] = lights[i].b;
+        frameCB.points[i].direction[0] = lights[i].direction.x;
+        frameCB.points[i].direction[1] = lights[i].direction.y;
+        frameCB.points[i].direction[2] = lights[i].direction.z;
+        frameCB.points[i].intensity = lights[i].intensity;
+        frameCB.points[i].color[0] = lights[i].r;
+        frameCB.points[i].color[1] = lights[i].g;
+        frameCB.points[i].color[2] = lights[i].b;
         
         if (lights[i].outerDeg > 0.0f) {
             const float toRad = 3.14159265f / 180.0f;
             // 角度は中心軸から片側の角度 (outerDeg=30 なら全角60度)。
-            lightsCB.points[i].cosInner = cosf(lights[i].innerDeg * toRad);
-            lightsCB.points[i].cosOuter = cosf(lights[i].outerDeg * toRad);
+            frameCB.points[i].cosInner = cosf(lights[i].innerDeg * toRad);
+            frameCB.points[i].cosOuter = cosf(lights[i].outerDeg * toRad);
         } else {
-            lightsCB.points[i].cosInner = -1.0f;   // 点光源
-            lightsCB.points[i].cosOuter = -2.0f;
+            frameCB.points[i].cosInner = -1.0f;   // 点光源
+            frameCB.points[i].cosOuter = -2.0f;
         }
     }
 
-    lightsCB.pointCount = count;
-    context.UpdateLights(lightsCB);
+    frameCB.pointCount = count;
+    context.UpdateLights(frameCB);
 }
 
 D3D11Renderer::GpuMesh* D3D11Renderer::GetOrCreateGpuMesh(const ObjMesh& mesh)
@@ -223,3 +222,29 @@ ID3D11ShaderResourceView* D3D11Renderer::GetOrCreateTexture(const Texture& textu
     textureCache[&texture] = srv;
     return srv.Get();
 }
+
+bool D3D11Renderer::BeginShadowPass(const Matrix4x4& m)
+{
+    lightViewProj = m;
+    context.BeginShadowPass();
+    memcpy(frameCB.lightViewProj, m.M, sizeof(frameCB.lightViewProj));
+    frameCB.shadowOn = 1.0f;
+    context.UpdateLights(frameCB);
+    return true;
+}
+
+void D3D11Renderer::DrawShadow(const ObjMesh& mesh)
+{
+    if (!mesh.IsValid()) return;
+    GpuMesh* gpu = GetOrCreateGpuMesh(mesh);
+    if (!gpu) return;
+
+    Matrix4x4 matWVP = matWorld.ply(lightViewProj);   // カメラの代わりに光の行列
+
+    PerObjectCB cb = {};
+    memcpy(cb.world,         matWorld.M, sizeof(cb.world));
+    memcpy(cb.worldViewProj, matWVP.M,   sizeof(cb.worldViewProj));
+    context.DrawShadowMesh(gpu->vertexBuffer.Get(), gpu->indexBuffer.Get(), gpu->indexCount, cb);
+}
+
+void D3D11Renderer::EndShadowPass() { context.EndShadowPass(); }

@@ -233,5 +233,7 @@ void ChaseRender(Renderer& renderer)
     PointLight lights[] = { MakeLamp(), MakeSearchLight() };
     renderer.SetPointLights(lights, (int)std::size(lights));
 
+    SceneManager::GetActiveScene().RenderShadow(renderer, lightView.ply(lightProj));
+
     SceneManager::GetActiveScene().Render(renderer, matView, matProj, c.eye);
 }

@@ -29,3 +29,15 @@ void Scene::Render(Renderer& renderer, const Matrix4x4& matView, const Matrix4x4
         renderer.DrawMesh(*go->meshRenderer.mesh, go->meshRenderer.material);
     }
 }
+
+void Scene::RenderShadow(Renderer& renderer, const Matrix4x4& lightViewProj) const
+{
+    if (!renderer.BeginShadowPass(lightViewProj)) return;
+
+    for (const auto& go : objects) {
+        if (!go->hasMeshRenderer || go->meshRenderer.mesh == nullptr) continue;
+        renderer.SetWorld(go->transform.world());
+        renderer.DrawShadow(*go->meshRenderer.mesh);
+    }
+    renderer.EndShadowPass();
+}

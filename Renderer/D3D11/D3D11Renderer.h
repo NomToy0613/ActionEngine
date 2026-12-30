@@ -20,6 +20,10 @@ public:
     void DrawMesh(const ObjMesh& mesh, const Material& material) override;
     void SetPointLights(const PointLight* lights, int count) override;
 
+    bool BeginShadowPass(const Matrix4x4& lightViewProj) override;
+    void DrawShadow(const ObjMesh& mesh) override;
+    void EndShadowPass() override;
+
 private:
     D3D11Context context;
 
@@ -44,4 +48,7 @@ private:
 
     GpuMesh* GetOrCreateGpuMesh(const ObjMesh& mesh);
     ID3D11ShaderResourceView* GetOrCreateTexture(const Texture& texture);
+
+    Matrix4x4 lightViewProj;
+    LightsCB frameCB = {};
 };

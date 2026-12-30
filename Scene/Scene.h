@@ -15,4 +15,5 @@ public:
     // Rendererに現在のView/Projection/Eyeをセットしたうえで、
     // 全オブジェクトを順にDrawMeshする
     void Render(Renderer& renderer, const Matrix4x4& matView, const Matrix4x4& matProj, const Vector3& eye) const;
+    void RenderShadow(Renderer& renderer, const Matrix4x4& lightViewProj) const;
 };

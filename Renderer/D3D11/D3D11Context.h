@@ -36,10 +36,12 @@ struct GpuPointLight {
     float cosOuter;   
 };
 
-struct LightsCB { 
-    GpuPointLight points[4]; 
-    int pointCount; 
-    float _pad[3]; 
+struct LightsCB {
+    GpuPointLight points[4];
+    int   pointCount;
+    float shadowOn;           // 1なら影あり
+    float _pad[2];
+    float lightViewProj[16];  // ワールド座標 → 光から見た座標
 };
 
 class D3D11Context
@@ -49,25 +51,37 @@ public:
     void BeginFrame(float r, float g, float b);
     void EndFrame();
     bool InitMeshPipeline();
+    bool InitShadowMap();
 
     ID3D11Device* GetDevice() const { return m_device.Get(); }
 
     void DrawMesh(ID3D11Buffer* m_vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb, ID3D11ShaderResourceView* texture);
     void UpdateLights(const LightsCB& lights);
 
+    void BeginShadowPass();
+    void EndShadowPass();
+    void DrawShadowMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb);
+
+
 private:
-    Microsoft::WRL::ComPtr<ID3D11Device>           m_device;
-    Microsoft::WRL::ComPtr<ID3D11DeviceContext>    m_context;
-    Microsoft::WRL::ComPtr<IDXGISwapChain>         m_swapChain;
-    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_renderTargetView;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D>        m_depthBuffer;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_depthView;
-    Microsoft::WRL::ComPtr<ID3D11VertexShader>     m_meshVS;
-    Microsoft::WRL::ComPtr<ID3D11PixelShader>      m_meshPS;
-    Microsoft::WRL::ComPtr<ID3D11InputLayout>      m_meshLayout;
-    Microsoft::WRL::ComPtr<ID3D11Buffer>           m_perObjectCB;
-    Microsoft::WRL::ComPtr<ID3D11SamplerState>     m_sampler;
-    Microsoft::WRL::ComPtr<ID3D11Buffer>           m_lightsCB;
+    Microsoft::WRL::ComPtr<ID3D11Device>             m_device;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext>      m_context;
+    Microsoft::WRL::ComPtr<IDXGISwapChain>           m_swapChain;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   m_renderTargetView;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_depthBuffer;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView>   m_depthView;
+    Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_meshVS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_meshPS;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout>        m_meshLayout;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_perObjectCB;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_sampler;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_lightsCB;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_shadowTex;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView>   m_shadowDSV;  // 書く用
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_shadowSRV;  // 読む用
+    
+    static constexpr UINT kShadowSize = 2048;   // シャドウマップの一辺
+    void BindGeometry(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, const PerObjectCB& cb);
 
     int m_width  = 0;
     int m_height = 0;

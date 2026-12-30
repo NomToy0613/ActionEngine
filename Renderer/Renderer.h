@@ -44,6 +44,11 @@ public:
     void SetSunDirection(const Vector3& dir) { sunDir = dir.normalize(); }
     const Vector3& GetSunDirection() const   { return sunDir; }
 
+    // シャドウマップを作る描画。対応していないバックエンドは false を返す
+    virtual bool BeginShadowPass(const Matrix4x4& lightViewProj) { return false; }
+    virtual void DrawShadow(const ObjMesh& mesh) {}
+    virtual void EndShadowPass() {}
+
 protected:
     Vector3 sunDir = Vector3(0.4f, -0.6f, 0.5f).normalize();
 };
