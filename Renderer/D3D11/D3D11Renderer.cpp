@@ -3,6 +3,9 @@
 #include <cstring>
 #include <cmath>
 
+// 画面用の色(sRGB)を、光の計算に使うまっすぐな値に戻す
+static float ToLinear(float c) {return powf(c, 2.2f);}
+
 D3D11Renderer::D3D11Renderer(int width, int height)
     : width(width), height(height)
 {}
@@ -23,7 +26,7 @@ void D3D11Renderer::SetEye(const Vector3& e)          { eye = e; }
 
 void D3D11Renderer::BeginFrame()
 {
-    context.BeginFrame(0.1f, 0.2f, 0.4f);
+    context.BeginFrame(ToLinear(0.1f), ToLinear(0.2f), ToLinear(0.4f));
 }
 
 void D3D11Renderer::EndFrame()
@@ -48,12 +51,11 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     cb.lightDir[0] = sunDir.x;
     cb.lightDir[1] = sunDir.y;
     cb.lightDir[2] = sunDir.z;
-    cb.ambient     = 0.25f;
+    cb.ambient     = 0.08f;
 
-    // COLORREF(0〜255) → 0.0〜1.0
-    cb.color[0] = GetRValue(material.fallbackColor) / 255.0f;
-    cb.color[1] = GetGValue(material.fallbackColor) / 255.0f;
-    cb.color[2] = GetBValue(material.fallbackColor) / 255.0f;
+    cb.color[0] = ToLinear(GetRValue(material.fallbackColor) / 255.0f);
+    cb.color[1] = ToLinear(GetGValue(material.fallbackColor) / 255.0f);
+    cb.color[2] = ToLinear(GetBValue(material.fallbackColor) / 255.0f);
 
     cb.eyePos[0] = eye.x;
     cb.eyePos[1] = eye.y;
@@ -207,7 +209,7 @@ ID3D11ShaderResourceView* D3D11Renderer::GetOrCreateTexture(const Texture& textu
     td.Height           = texture.height;
     td.MipLevels        = (UINT)mips.size();
     td.ArraySize        = 1;
-    td.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.Format           = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     td.SampleDesc.Count = 1;
     td.Usage            = D3D11_USAGE_IMMUTABLE;
     td.BindFlags        = D3D11_BIND_SHADER_RESOURCE;
