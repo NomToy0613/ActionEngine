@@ -62,6 +62,7 @@ public:
     void EndShadowPass();
     void DrawShadowMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb);
 
+    bool InitPostProcess();
 
 private:
     Microsoft::WRL::ComPtr<ID3D11Device>             m_device;
@@ -79,6 +80,11 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_shadowTex;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView>   m_shadowDSV;  // 書く用
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_shadowSRV;  // 読む用
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_hdrTex;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   m_hdrRTV;  // 書く用
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_hdrSRV;  // 読む用
+    Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_postVS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_postPS;
     
     static constexpr UINT kShadowSize = 2048;   // シャドウマップの一辺
     void BindGeometry(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, const PerObjectCB& cb);

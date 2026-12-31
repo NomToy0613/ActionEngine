@@ -90,12 +90,36 @@ bool D3D11Context::Initialize(HWND hwnd, int width, int height)
 void D3D11Context::BeginFrame(float r, float g, float b)
 {
     const float color[4] = { r, g, b, 1.0f };
-    m_context->OMSetRenderTargets(1, m_renderTargetView.GetAddressOf(), m_depthView.Get());
-    m_context->ClearRenderTargetView(m_renderTargetView.Get(), color);
+    m_context->OMSetRenderTargets(1, m_hdrRTV.GetAddressOf(), m_depthView.Get());
+    m_context->ClearRenderTargetView(m_hdrRTV.Get(), color);
     m_context->ClearDepthStencilView(m_depthView.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void D3D11Context::EndFrame() {m_swapChain->Present(1, 0);}
+void D3D11Context::EndFrame()
+{
+    // 描き先を本物の画面に替える(深度は使わない)
+    m_context->OMSetRenderTargets(1, m_renderTargetView.GetAddressOf(), nullptr);
+
+    D3D11_VIEWPORT vp = {};
+    vp.Width    = static_cast<float>(m_width);
+    vp.Height   = static_cast<float>(m_height);
+    vp.MaxDepth = 1.0f;
+    m_context->RSSetViewports(1, &vp);
+
+    // 画面全体を覆う三角形を1枚描く
+    m_context->IASetInputLayout(nullptr);
+    m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    m_context->VSSetShader(m_postVS.Get(), nullptr, 0);
+    m_context->PSSetShader(m_postPS.Get(), nullptr, 0);
+    m_context->PSSetShaderResources(0, 1, m_hdrSRV.GetAddressOf());
+    m_context->Draw(3, 0);
+
+    // 次のフレームでまた描き先にするので、読む用から外す
+    ID3D11ShaderResourceView* none = nullptr;
+    m_context->PSSetShaderResources(0, 1, &none);
+
+    m_swapChain->Present(1, 0);
+}
 
 bool D3D11Context::InitMeshPipeline()
 {
@@ -235,7 +259,7 @@ void D3D11Context::UpdateLights(const LightsCB& lights)
     m_context->Unmap(m_lightsCB.Get(), 0);
 }
 
-void D3D11Context::EndShadowPass() {m_context->OMSetRenderTargets(1, m_renderTargetView.GetAddressOf(), m_depthView.Get());}
+void D3D11Context::EndShadowPass() {m_context->OMSetRenderTargets(1, m_hdrRTV.GetAddressOf(), m_depthView.Get());}
 
 void D3D11Context::DrawShadowMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount, const PerObjectCB& cb)
 {
@@ -264,4 +288,29 @@ void D3D11Context::BindGeometry(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexB
     // VS: 頂点の変換
     m_context->VSSetShader(m_meshVS.Get(), nullptr, 0);
     m_context->VSSetConstantBuffers(0, 1, m_perObjectCB.GetAddressOf());
+}
+
+bool D3D11Context::InitPostProcess()
+{
+    // 1.0を超える値を持てる紙(1色16ビットの小数)
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width            = m_width;
+    td.Height           = m_height;
+    td.MipLevels        = 1;
+    td.ArraySize        = 1;
+    td.Format           = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    td.SampleDesc.Count = 1;
+    td.Usage            = D3D11_USAGE_DEFAULT;
+    td.BindFlags        = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+    if (FAILED(m_device->CreateTexture2D(&td, nullptr, m_hdrTex.GetAddressOf()))) return false;
+    if (FAILED(m_device->CreateRenderTargetView(m_hdrTex.Get(), nullptr, m_hdrRTV.GetAddressOf()))) return false;
+    if (FAILED(m_device->CreateShaderResourceView(m_hdrTex.Get(), nullptr, m_hdrSRV.GetAddressOf()))) return false;
+
+    Microsoft::WRL::ComPtr<ID3DBlob> vs, ps;
+    if (!CompileShader(L"Shaders/PostProcess.hlsl", "VSMain", "vs_5_0", vs.GetAddressOf())) return false;
+    if (!CompileShader(L"Shaders/PostProcess.hlsl", "PSMain", "ps_5_0", ps.GetAddressOf())) return false;
+    if (FAILED(m_device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, m_postVS.GetAddressOf()))) return false;
+    if (FAILED(m_device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, m_postPS.GetAddressOf()))) return false;
+    return true;
 }

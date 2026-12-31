@@ -12,6 +12,7 @@ bool D3D11Renderer::Initialize(HWND hWnd)
     if (!context.Initialize(hWnd, width, height)) return false;
     if (!context.InitMeshPipeline()) return false;
     if (!context.InitShadowMap()) return false;
+    if (!context.InitPostProcess()) return false;
     return true;
 }
 
