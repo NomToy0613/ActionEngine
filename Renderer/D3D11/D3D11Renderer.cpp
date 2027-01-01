@@ -59,6 +59,7 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     cb.specular     = material.specular;
     cb.emissive     = material.emissive;
     cb.sunIntensity = sunIntensity;
+    cb.alpha        = material.alpha;
 
     ID3D11ShaderResourceView* srv = nullptr;
     if (material.texture != nullptr) {

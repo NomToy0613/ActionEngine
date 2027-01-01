@@ -26,7 +26,7 @@ struct PerObjectCB
     float specular;
     float emissive;
     float sunIntensity;
-    float _pad;
+    float alpha;
 };
 
 struct GpuPointLight { 
@@ -87,6 +87,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_hdrSRV;  // 読む用
     Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_postVS;
     Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_postPS;
+    Microsoft::WRL::ComPtr<ID3D11BlendState>         m_alphaBlend;     // 色を混ぜる設定
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState>  m_depthReadOnly;  // 深度は比べるだけで書かない設定
     
     // ブルーム用の小さい紙。2枚を交互に使う
     struct BloomTarget {

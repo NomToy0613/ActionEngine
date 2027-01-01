@@ -191,6 +191,28 @@ bool D3D11Context::InitMeshPipeline()
     hr = m_device->CreateSamplerState(&sd, m_sampler.GetAddressOf());
     if (FAILED(hr)) return false; 
 
+    // 混ぜ方:新しい色 × α + 元の色 × (1 - α)
+    D3D11_BLEND_DESC bd = {};
+    D3D11_RENDER_TARGET_BLEND_DESC& rt = bd.RenderTarget[0];
+    rt.BlendEnable           = TRUE;
+    rt.SrcBlend              = D3D11_BLEND_SRC_ALPHA;
+    rt.DestBlend             = D3D11_BLEND_INV_SRC_ALPHA;
+    rt.BlendOp               = D3D11_BLEND_OP_ADD;
+    rt.SrcBlendAlpha         = D3D11_BLEND_ONE;
+    rt.DestBlendAlpha        = D3D11_BLEND_ZERO;
+    rt.BlendOpAlpha          = D3D11_BLEND_OP_ADD;  
+    rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    hr = m_device->CreateBlendState(&bd, m_alphaBlend.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 手前の物には隠れるが、自分は後ろの物を隠さない
+    D3D11_DEPTH_STENCIL_DESC dsd = {};
+    dsd.DepthEnable    = TRUE;
+    dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    dsd.DepthFunc      = D3D11_COMPARISON_LESS;
+    hr = m_device->CreateDepthStencilState(&dsd, m_depthReadOnly.GetAddressOf());
+    if (FAILED(hr)) return false;
+
     LightsCB empty = {};
     UpdateLights(empty);
 
@@ -250,7 +272,18 @@ void D3D11Context::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffe
     m_context->PSSetShaderResources(1, 1, m_shadowSRV.GetAddressOf());   // 6-3で追加
     m_context->PSSetSamplers(0, 1, m_sampler.GetAddressOf());
 
+    const bool transparent = cb.alpha < 1.0f;
+    if (transparent) {
+        m_context->OMSetBlendState(m_alphaBlend.Get(), nullptr, 0xffffffff);
+        m_context->OMSetDepthStencilState(m_depthReadOnly.Get(), 0);
+    }
+
     m_context->DrawIndexed(indexCount, 0, 0);
+
+    if (transparent) {   // 元に戻す。忘れると次の影の深度が書けなくなる
+        m_context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        m_context->OMSetDepthStencilState(nullptr, 0);
+    }
 }
 
 void D3D11Context::BeginShadowPass()

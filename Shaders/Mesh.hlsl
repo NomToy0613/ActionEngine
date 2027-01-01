@@ -11,7 +11,7 @@ cbuffer PerObject : register(b0)
     float  specular;    // ks
     float  emissive;    // 自分で光る強さ
     float  sunIntensity;
-    float  _pad;
+    float  alpha;       
 };
 
 struct PointLight {
@@ -143,5 +143,5 @@ float4 PSMain(PSInput input) : SV_TARGET
         }
     }
 
-    return float4(basecolor * diffuseSum + specSum + basecolor * emissive, 1.0f);
+    return float4(basecolor * diffuseSum + specSum + basecolor * emissive, alpha);
 }

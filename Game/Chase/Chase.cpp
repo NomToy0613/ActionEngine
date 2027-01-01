@@ -80,6 +80,7 @@ void ChaseInitialize()
     seaMaterial.fallbackColor = RGB(30, 80, 140);
     seaMaterial.specular  = 0.6f;   
     seaMaterial.shininess = 128.0f;
+    seaMaterial.alpha = 0.6f;
 
     GameObject* sea = scene.CreateGameObject("Sea");
     sea->meshRenderer.mesh = &seaMesh;

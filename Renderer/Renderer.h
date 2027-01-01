@@ -12,6 +12,7 @@ struct Material {
     float shininess        = 32.0f;  // 鏡面反射の鋭さ n
     float specular         = 0.5f;   // 鏡面反射率 ks
     float emissive         = 0.0f;   // 自分で光る強さ。0なら光らない
+    float alpha            = 1.0f;      // 不透明度。1より小さいと透ける
 };
 
 struct PointLight {
