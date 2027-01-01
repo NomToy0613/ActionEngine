@@ -151,10 +151,13 @@ void ChaseInitialize()
     penguin.Init(penguinObj, StandPosition(stage.GetPenguinStart()));
 
     // 餌 
-    foodMesh = MakeBoxMesh(kFoodSize, kFoodHeight);
+    if (!ObjLoader::Load("Assets/Models/fish.obj", foodMesh)) {
+        cout << "[警告] fish.obj の読み込みに失敗しました。\n";
+    }
+    foodMaterial.texture       = &paletteTexture;
     foodMaterial.fallbackColor = RGB(250, 140, 60);
-    foodMaterial.emissive = 2.0f;
-    food.Init(scene, stage, &foodMesh, foodMaterial);
+    foodMaterial.emissive      = 0.8f;
+    food.Init(scene, stage, &foodMesh, foodMaterial); 
 
     // カメラ:三人称
     c.mode = CameraMode::ThirdPerson;

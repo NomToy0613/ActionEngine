@@ -24,7 +24,7 @@ void D3D11Renderer::SetView(const Matrix4x4& m)       { matView = m; }
 void D3D11Renderer::SetProjection(const Matrix4x4& m) { matProj = m; }
 void D3D11Renderer::SetEye(const Vector3& e)          { eye = e; }
 
-void D3D11Renderer::BeginFrame() {context.BeginFrame(ToLinear(0.1f), ToLinear(0.2f), ToLinear(0.4f));}
+void D3D11Renderer::BeginFrame() {context.BeginFrame(ToLinear(0.05f), ToLinear(0.08f), ToLinear(0.18f));}
 
 void D3D11Renderer::EndFrame() {context.EndFrame();}
 

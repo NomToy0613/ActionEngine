@@ -38,7 +38,7 @@ constexpr float kPenguinSwimSpeed = 6.0f;   // 水中:陸の倍
 // 餌
 constexpr float kFoodSize         = 0.3f;   // 箱の半分の幅
 constexpr float kFoodHeight       = 0.6f;
-constexpr float kFoodFloat        = 0.4f;   // 氷の上面からどれだけ浮かせるか
+constexpr float kFoodFloat        = 0.6f;   // 氷の上面からどれだけ浮かせるか
 constexpr float kFoodPickDistance = 1.2f;   // 取れる距離
 
 // 照明

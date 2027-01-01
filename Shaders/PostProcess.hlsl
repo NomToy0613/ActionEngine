@@ -6,7 +6,7 @@ struct VSOut { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
 
 static const float EXPOSURE        = 1.0f;   // 露出:カメラの明るさ調整
 static const float BLOOM_THRESHOLD = 1.0f;   // これより明るい分だけにじむ
-static const float BLOOM_STRENGTH  = 0.5f;   // にじみの強さ
+static const float BLOOM_STRENGTH  = 1.0f;   // にじみの強さ
 
 // トーンマッピング(ACESの近似式):明るいほどゆるやかに1へ近づける
 float3 ToneMap(float3 x) {return saturate((x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f));}
