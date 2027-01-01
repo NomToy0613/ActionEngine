@@ -22,9 +22,11 @@ struct PerObjectCB
     float color[3];
     float useTexture;
     float eyePos[3];
-    float shininess; 
-    float specular; 
-    float _pad[3];
+    float shininess;
+    float specular;
+    float emissive;
+    float sunIntensity;
+    float _pad;
 };
 
 struct GpuPointLight { 

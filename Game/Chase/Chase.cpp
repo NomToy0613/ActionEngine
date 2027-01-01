@@ -153,6 +153,7 @@ void ChaseInitialize()
     // 餌 
     foodMesh = MakeBoxMesh(kFoodSize, kFoodHeight);
     foodMaterial.fallbackColor = RGB(250, 140, 60);
+    foodMaterial.emissive = 2.0f;
     food.Init(scene, stage, &foodMesh, foodMaterial);
 
     // カメラ:三人称
@@ -232,7 +233,7 @@ void ChaseRender(Renderer& renderer)
 
     PointLight lights[] = { MakeLamp(), MakeSearchLight() };
     renderer.SetPointLights(lights, (int)std::size(lights));
-
+    renderer.SetSunIntensity(0.25f);   // 夕暮れくらいの明るさ
     SceneManager::GetActiveScene().RenderShadow(renderer, lightView.ply(lightProj));
 
     SceneManager::GetActiveScene().Render(renderer, matView, matProj, c.eye);

@@ -9,8 +9,9 @@
 struct Material {
     const Texture* texture = nullptr;
     COLORREF fallbackColor = RGB(200, 200, 200);
-    float shininess = 32.0f;  // 鏡面反射の鋭さ n
-    float specular  = 0.5f;   // 鏡面反射率 ks
+    float shininess        = 32.0f;  // 鏡面反射の鋭さ n
+    float specular         = 0.5f;   // 鏡面反射率 ks
+    float emissive         = 0.0f;   // 自分で光る強さ。0なら光らない
 };
 
 struct PointLight {
@@ -42,6 +43,7 @@ public:
 
     // 太陽(平行光線)が進む向き。長さは必ず1にそろえる
     void SetSunDirection(const Vector3& dir) { sunDir = dir.normalize(); }
+    void  SetSunIntensity(float v)           { sunIntensity = v; }
     const Vector3& GetSunDirection() const   { return sunDir; }
 
     // シャドウマップを作る描画。対応していないバックエンドは false を返す
@@ -50,5 +52,6 @@ public:
     virtual void EndShadowPass() {}
 
 protected:
-    Vector3 sunDir = Vector3(0.4f, -0.6f, 0.5f).normalize();
+    Vector3 sunDir     = Vector3(0.4f, -0.6f, 0.5f).normalize();
+    float sunIntensity = 1.0f;
 };

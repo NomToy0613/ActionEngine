@@ -9,7 +9,9 @@ cbuffer PerObject : register(b0)
     float3 eyePos;
     float  shininess;   // n
     float  specular;    // ks
-    float3 _pad;        // 16バイトにそろえるための詰め物
+    float  emissive;    // 自分で光る強さ
+    float  sunIntensity;
+    float  _pad;
 };
 
 struct PointLight {
@@ -103,7 +105,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     // 平行光線:Lambert + 環境光
     float ndotl = saturate(dot(normal, -lightDir));
     float shadow = SunShadow(input.worldPos, ndotl);
-    float intensity = ambient + (1.0f - ambient) * ndotl * shadow;
+    float intensity = ambient + (1.0f - ambient) * ndotl * shadow * sunIntensity;
 
     // テクスチャがなければ単色
     float3 basecolor = color;
@@ -117,7 +119,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     float3 R = reflect(lightDir, normal);
     float spec = 0.0f;
     if (ndotl > 0.0f) {
-        spec = shadow * specular * pow(saturate(dot(R, V)), shininess);
+        spec = sunIntensity * shadow * specular * pow(saturate(dot(R, V)), shininess);
     }
 
     // 平行光線の結果を初期値にして、点光源を足していく
@@ -141,5 +143,5 @@ float4 PSMain(PSInput input) : SV_TARGET
         }
     }
 
-    return float4(basecolor * diffuseSum + specSum, 1.0f);
+    return float4(basecolor * diffuseSum + specSum + basecolor * emissive, 1.0f);
 }

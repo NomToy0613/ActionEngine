@@ -23,4 +23,3 @@ float4 PSMain(VSOut input) : SV_TARGET
     c = pow(c, 1.0f / 2.2f);          // 2. 画面用に曲げ直す
     return float4(c, 1.0f);
 }
-

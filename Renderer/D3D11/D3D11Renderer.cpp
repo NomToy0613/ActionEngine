@@ -24,15 +24,9 @@ void D3D11Renderer::SetView(const Matrix4x4& m)       { matView = m; }
 void D3D11Renderer::SetProjection(const Matrix4x4& m) { matProj = m; }
 void D3D11Renderer::SetEye(const Vector3& e)          { eye = e; }
 
-void D3D11Renderer::BeginFrame()
-{
-    context.BeginFrame(ToLinear(0.1f), ToLinear(0.2f), ToLinear(0.4f));
-}
+void D3D11Renderer::BeginFrame() {context.BeginFrame(ToLinear(0.1f), ToLinear(0.2f), ToLinear(0.4f));}
 
-void D3D11Renderer::EndFrame()
-{
-    context.EndFrame();
-}
+void D3D11Renderer::EndFrame() {context.EndFrame();}
 
 void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
 {
@@ -61,8 +55,10 @@ void D3D11Renderer::DrawMesh(const ObjMesh& mesh, const Material& material)
     cb.eyePos[1] = eye.y;
     cb.eyePos[2] = eye.z;
 
-    cb.shininess = material.shininess;
-    cb.specular  = material.specular;
+    cb.shininess    = material.shininess;
+    cb.specular     = material.specular;
+    cb.emissive     = material.emissive;
+    cb.sunIntensity = sunIntensity;
 
     ID3D11ShaderResourceView* srv = nullptr;
     if (material.texture != nullptr) {
