@@ -95,28 +95,47 @@ void D3D11Context::BeginFrame(float r, float g, float b)
     m_context->ClearDepthStencilView(m_depthView.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void D3D11Context::EndFrame()
+// src を読んで、target いっぱいに1回描く
+void D3D11Context::DrawFullscreen(ID3D11RenderTargetView* target, int w, int h, ID3D11PixelShader* ps, ID3D11ShaderResourceView* src0, ID3D11ShaderResourceView* src1)
 {
-    // 描き先を本物の画面に替える(深度は使わない)
-    m_context->OMSetRenderTargets(1, m_renderTargetView.GetAddressOf(), nullptr);
+    m_context->OMSetRenderTargets(1, &target, nullptr);
 
     D3D11_VIEWPORT vp = {};
-    vp.Width    = static_cast<float>(m_width);
-    vp.Height   = static_cast<float>(m_height);
+    vp.Width    = static_cast<float>(w);
+    vp.Height   = static_cast<float>(h);
     vp.MaxDepth = 1.0f;
     m_context->RSSetViewports(1, &vp);
 
-    // 画面全体を覆う三角形を1枚描く
     m_context->IASetInputLayout(nullptr);
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     m_context->VSSetShader(m_postVS.Get(), nullptr, 0);
-    m_context->PSSetShader(m_postPS.Get(), nullptr, 0);
-    m_context->PSSetShaderResources(0, 1, m_hdrSRV.GetAddressOf());
+    m_context->PSSetShader(ps, nullptr, 0);
+
+    ID3D11ShaderResourceView* srcs[2] = { src0, src1 };
+    m_context->PSSetShaderResources(0, 2, srcs);
+    m_context->PSSetSamplers(0, 1, m_postSampler.GetAddressOf());
     m_context->Draw(3, 0);
 
-    // 次のフレームでまた描き先にするので、読む用から外す
-    ID3D11ShaderResourceView* none = nullptr;
-    m_context->PSSetShaderResources(0, 1, &none);
+    // 次に描き先として使えるように、読む用から外す
+    ID3D11ShaderResourceView* none[2] = {};
+    m_context->PSSetShaderResources(0, 2, none);
+}
+
+void D3D11Context::EndFrame()
+{
+    const int bw = m_width / 4, bh = m_height / 4;
+
+    // 1. 明るい分だけ抜き出す
+    DrawFullscreen(m_bloom[0].rtv.Get(), bw, bh, m_brightPS.Get(), m_hdrSRV.Get());
+
+    // 2. 横 → 縦のぼかしを4回
+    for (int i = 0; i < 4; i++) {
+        DrawFullscreen(m_bloom[1].rtv.Get(), bw, bh, m_blurHPS.Get(), m_bloom[0].srv.Get());
+        DrawFullscreen(m_bloom[0].rtv.Get(), bw, bh, m_blurVPS.Get(), m_bloom[1].srv.Get());
+    }
+
+    // 3. 元の絵とにじみを合わせて画面へ
+    DrawFullscreen(m_renderTargetView.Get(), m_width, m_height, m_postPS.Get(), m_hdrSRV.Get(), m_bloom[0].srv.Get());
 
     m_swapChain->Present(1, 0);
 }
@@ -312,5 +331,30 @@ bool D3D11Context::InitPostProcess()
     if (!CompileShader(L"Shaders/PostProcess.hlsl", "PSMain", "ps_5_0", ps.GetAddressOf())) return false;
     if (FAILED(m_device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, m_postVS.GetAddressOf()))) return false;
     if (FAILED(m_device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, m_postPS.GetAddressOf()))) return false;
+    
+        // ブルーム用:縦横1/4の紙を2枚(大きさ以外はHDRの紙と同じ設定)
+    td.Width  = m_width / 4;
+    td.Height = m_height / 4;
+    for (BloomTarget& b : m_bloom) {
+        if (FAILED(m_device->CreateTexture2D(&td, nullptr, b.tex.GetAddressOf()))) return false;
+        if (FAILED(m_device->CreateRenderTargetView(b.tex.Get(), nullptr, b.rtv.GetAddressOf()))) return false;
+        if (FAILED(m_device->CreateShaderResourceView(b.tex.Get(), nullptr, b.srv.GetAddressOf()))) return false;
+    }
+
+    auto makePS = [&](const char* entry, ID3D11PixelShader** out) {
+        Microsoft::WRL::ComPtr<ID3DBlob> blob;
+        if (!CompileShader(L"Shaders/PostProcess.hlsl", entry, "ps_5_0", blob.GetAddressOf())) return false;
+        return SUCCEEDED(m_device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, out));
+    };
+    if (!makePS("PSBright", m_brightPS.GetAddressOf())) return false;
+    if (!makePS("PSBlurH",  m_blurHPS.GetAddressOf()))  return false;
+    if (!makePS("PSBlurV",  m_blurVPS.GetAddressOf()))  return false;
+
+    // CLAMP:画面の端でぼかすとき、反対側の色を拾わないようにする
+    D3D11_SAMPLER_DESC sd = {};
+    sd.Filter   = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.MaxLOD   = D3D11_FLOAT32_MAX;
+    if (FAILED(m_device->CreateSamplerState(&sd, m_postSampler.GetAddressOf()))) return false;
     return true;
 }

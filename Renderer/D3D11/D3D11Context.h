@@ -88,6 +88,18 @@ private:
     Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_postVS;
     Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_postPS;
     
+    // ブルーム用の小さい紙。2枚を交互に使う
+    struct BloomTarget {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D>          tex;
+        Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   rtv;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
+    };
+    BloomTarget m_bloom[2];
+    Microsoft::WRL::ComPtr<ID3D11PixelShader>  m_brightPS, m_blurHPS, m_blurVPS;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> m_postSampler;
+
+    void DrawFullscreen(ID3D11RenderTargetView* target, int w, int h, ID3D11PixelShader* ps, ID3D11ShaderResourceView* src0, ID3D11ShaderResourceView* src1 = nullptr);
+
     static constexpr UINT kShadowSize = 2048;   // シャドウマップの一辺
     void BindGeometry(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, const PerObjectCB& cb);
 
